@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.32</title>
+  <title>Savana Connect 2.33</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -566,7 +566,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.32</span></span></h1></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.33</span></span></h1></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -2025,16 +2025,31 @@ render();
     let probeRecording;
     let standardProbes = [];
     let extendedProbes = [];
-    function query(command, captureSetup = false) {
+    let outOfSync = false;
+    const normalTimeout = 4500;
+    const hardTimeout = 7000;
+    const maxSessionRetries = 2;
+    const stamp = message => report(new Date().toLocaleTimeString('pt-BR') + ' · ' + message);
+    function query(command, captureSetup = false, syncProbe = false) {
       if (stopped) return Promise.reject(new Error('Sessão encerrada.'));
+      if (outOfSync && !syncProbe) return Promise.reject(new Error('Adaptador precisa sincronizar antes de nova consulta.'));
+      if (pending) return Promise.reject(new Error('Consulta anterior ainda em andamento.'));
       const recording = activeRecording;
       const sentAt = Date.now();
       return new Promise((resolve, reject) => {
-        const timer = setTimeout(() => finish(new Error('Adaptador sem resposta.')), 4500);
+        const warning = setTimeout(() => {
+          if (pending?.finish === finish && !syncProbe && !stopped) {
+            status.textContent = 'OBD2 · aguardando resposta…';
+            stamp('Resposta atrasada: ' + command + (header ? ' · central ' + header : '') + ' · aguardando sem desconectar.');
+          }
+        }, normalTimeout);
+        const timer = setTimeout(() => finish(new Error('Adaptador sem resposta: ' + command + (header ? ' · central ' + header : ''))), hardTimeout);
         function finish(error, data) {
           if (pending?.finish !== finish) return;
           clearTimeout(timer);
+          clearTimeout(warning);
           pending = undefined;
+          if (error && !stopped) outOfSync = true;
           if (/^ATSH/.test(command) && /\bOK\b/i.test(data ?? '')) header = command.slice(4);
           if (recording && recording === activeRecording && (captureSetup || !command.startsWith('AT'))) {
             appendEntry(recording,'responses',{sentAt,receivedAt:Date.now(),header,command,raw:data,error:error?.message});
@@ -2045,7 +2060,12 @@ render();
           }
           if (error) reject(error); else resolve(data);
         }
-        pending = {buffer:'',finish};
+        // On resynchronization, discard stale prompts/ACKs; only an adapter
+        // identification response can complete the read-only ATI probe.
+        pending = {buffer:'',finish,accept:syncProbe ? raw => {
+          const lines = raw.split(/[\r\n]+/).map(line => line.trim()).filter(Boolean);
+          return lines.some(line => /(?:ELM[ -]?327|VLINK|VGATE|ICAR|OBD[ -]?II|STN[0-9]+|OBDLINK)/i.test(line));
+        } : null};
         const data = encoder.encode(command + '\r');
         Promise.resolve().then(() => writer.properties?.writeWithoutResponse && !writer.properties.write && writer.writeValueWithoutResponse
           ? writer.writeValueWithoutResponse(data)
@@ -2073,7 +2093,7 @@ render();
         }
         return supported;
       } finally {
-        if (!stopped) {
+        if (!stopped && !outOfSync) {
           for (const setup of ['ATSP6','ATCRA','ATSH7E1']) {
             if (!/\bOK\b/i.test(await query(setup,true))) {
               throw new Error('O adaptador não retomou o protocolo normal.');
@@ -2167,14 +2187,13 @@ render();
         }
         return [];
       }finally{
-        if(!stopped)for(const c of ['ATFCSM0','ATCRA','ATS0','ATH0','ATSH7E0'])await setup(c);
+        if(!stopped && !outOfSync)for(const c of ['ATFCSM0','ATCRA','ATS0','ATH0','ATSH7E0'])await setup(c);
       }
     }
-    async function poll() {
-      window.SavanaEngine.start();
-      status.textContent='Preparando adaptador…';
-      try {
+    async function runSession(onHealthySample) {
+        status.textContent='Preparando adaptador…';
         await wait(1500);
+        if (stopped) return;
         for (const cmd of ['ATE0','ATL0','ATS0','ATH0','ATSP6','ATCRA','ATCAF1','ATCFC1','ATFCSM0','ATSH7E0']) {
           if (!/\bOK\b/.test(await query(cmd))) throw new Error('O adaptador recusou a inicialização.');
         }
@@ -2244,17 +2263,68 @@ render();
             document.querySelector('[data-ambient-status]').textContent=ambient==null?'Temperatura externa: sem resposta válida no módulo 688.':'Temperatura externa: '+ambient+' °C · 688 / 2111';
           }
           status.textContent=rpm==null?'Aguardando a central…':'OBD2 conectado';
+          // A whole good cycle (including low-rate probes) is required before
+          // counting the session as recovered.
+          onHealthySample(rpm != null);
           await wait(450);
         }
-      } catch(error) {
-        if (!stopped) {report(error.message);recover();}
+    }
+    async function poll() {
+      window.SavanaEngine.start();
+      let failures=0, goodCycles=0;
+      while (!stopped) {
+        try {
+          if (failures) {
+            status.textContent='OBD2 · recuperando sem desconectar…';
+            await wait(failures===1 ? 1000 : 2000);
+            if (stopped) return;
+            if (outOfSync) {
+              // ATI only identifies the adapter (no write to any ECU). A late
+              // response to the previous command must not be treated as ATI.
+              stamp('Sincronizando adaptador na conexão Bluetooth existente.');
+              await query('ATI', false, true);
+              outOfSync=false;
+              header=undefined;
+            }
+          }
+          await runSession(valid => {
+            if (!valid) { goodCycles=0; return; }
+            if (failures && ++goodCycles>=3) {
+              failures=0;
+              goodCycles=0;
+              stamp('Leitura OBD2 recuperada sem desconectar o Bluetooth.');
+            }
+          });
+          return;
+        } catch(error) {
+          if (stopped) return;
+          goodCycles=0;
+          failures++;
+          stamp('Falha OBD2: ' + (error?.message || String(error)));
+          window.SavanaEngine.reset();
+          window.SavanaExpedition?.sensors(null,null,null,null,0,0,null,null,0);
+          if (failures>maxSessionRetries) {
+            stamp('Recuperação da sessão falhou duas vezes; reconectando Bluetooth.');
+            recover();
+            return;
+          }
+          stamp('Tentativa ' + failures + '/' + maxSessionRetries + ' de recuperação sem desconectar.');
+          status.textContent='OBD2 · recuperando comunicação…';
+        }
       }
     }
     return {read:poll,feed(data) {
       if (!pending) return;
       pending.buffer+=decoder.decode(data);
-      const end=pending.buffer.indexOf('>');
-      if (end>=0) pending.finish(null,pending.buffer.slice(0,end));
+      while(pending) {
+        const end=pending.buffer.indexOf('>');
+        if(end<0) return;
+        const raw=pending.buffer.slice(0,end);
+        pending.buffer=pending.buffer.slice(end+1);
+        if(pending.accept && !pending.accept(raw)) continue;
+        pending.finish(null,raw);
+        return;
+      }
     },stop() {
       stopped=true;pending?.finish(new Error('Sessão encerrada.'));window.SavanaEngine.stop();
     }};
