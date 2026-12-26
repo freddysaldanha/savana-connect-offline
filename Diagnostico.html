@@ -1,0 +1,279 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Diagnóstico | Savana Connect</title>
+<style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color: #f3f5ee;
+      background: #131710;
+      line-height: 1.5;
+    }
+    body { margin: 0; }
+    main { max-width: 32rem; margin: auto; padding: clamp(1.25rem, 6vw, 3rem); }
+    h1 { margin: 0; font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.05; }
+    header p { color: #c4cbbb; margin: .75rem 0 1.75rem; }
+    section { background: #1d241a; border: 1px solid #394535; border-radius: 1rem; padding: 1.25rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+    #status { min-height: 3em; margin: 0 0 1rem; overflow-wrap: anywhere; }
+    button {
+      width: 100%; min-height: 3rem; border-radius: .6rem; border: 1px solid transparent;
+      padding: .6rem .9rem; font: inherit; font-weight: 650; cursor: pointer;
+      background: #c6e694; color: #151c0f;
+    }
+    button:disabled { opacity: .55; cursor: default; }
+    button.secondary { margin-top: .65rem; background: transparent; color: #f3f5ee; border-color: #647459; }
+    [hidden] { display: none; }
+    details { margin-top: 1.25rem; color: #c4cbbb; overflow-wrap: anywhere; }
+    summary { cursor: pointer; }
+    ul { margin: .6rem 0 0; padding-left: 1.25rem; font-size: .88rem; }
+  </style>
+<style>
+  a { color: #c6e694; }
+  section { margin-bottom: 1rem; }
+  dt { color: #c4cbbb; margin-top: .65rem; }
+  dd { margin: 0; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./">Savana Connect</a>
+    <h1>Códigos de falha</h1>
+    <p>Leitura OBD do motor e do câmbio. Estacione e ligue a ignição antes da consulta.</p>
+  </header>
+  <section aria-label="Consulta OBD">
+    <p id="status" role="status">Conecte ao IOS‑Vlink para ler os códigos.</p>
+    <button id="scan" type="button">Conectar e ler códigos</button>
+    <button id="save" class="secondary" type="button" disabled>Salvar relatório</button>
+  </section>
+  <div id="results"></div>
+  <details id="details" hidden>
+    <summary>Respostas brutas</summary>
+    <pre id="raw"></pre>
+  </details>
+</main>
+<script>
+'use strict';
+
+const modules = [
+  { name: 'Motor', request: '7E0', reply: '7E8' },
+  { name: 'Câmbio', request: '7E1', reply: '7E9' },
+];
+const modes = [
+  { name: 'Armazenados', command: '03', reply: 0x43 },
+  { name: 'Pendentes', command: '07', reply: 0x47 },
+  { name: 'Permanentes', command: '0A', reply: 0x4A },
+];
+
+function decodeDtcResponse(raw, responder, mode) {
+  const payloads = [];
+  let transfer;
+  let incomplete = false;
+
+  for (const line of raw.toUpperCase().split(/[\r\n]+/)) {
+    const frame = line.replace(/\s+/g, '');
+    if (!frame.startsWith(responder)) continue;
+    const hex = frame.slice(3);
+    if (!/^(?:[0-9A-F]{2}){2,8}$/.test(hex)) continue;
+    const [pci, ...data] = hex.match(/../g).map(value => parseInt(value, 16));
+    const kind = pci >> 4;
+    const nibble = pci & 15;
+    if (kind === 0 && nibble > 0 && nibble <= data.length) {
+      payloads.push(data.slice(0, nibble));
+    } else if (kind === 1 && data.length > 1) {
+      if (transfer) incomplete = true;
+      transfer = { length: nibble * 256 + data[0], bytes: data.slice(1), next: 1 };
+    } else if (kind === 2 && transfer) {
+      if (nibble !== transfer.next) {
+        incomplete = true;
+        transfer = undefined;
+        continue;
+      }
+      transfer.bytes.push(...data);
+      transfer.next = (transfer.next + 1) & 15;
+      if (transfer.bytes.length >= transfer.length) {
+        payloads.push(transfer.bytes.slice(0, transfer.length));
+        transfer = undefined;
+      }
+    }
+  }
+
+  const matching = payloads.filter(bytes => bytes[0] === mode);
+  if (incomplete || transfer || matching.some(bytes => bytes.length !== 2 + 2 * bytes[1])) {
+    return { text: 'Resposta incompleta ou inválida', verified: false };
+  }
+  if (!matching.length) {
+    const rejected = payloads.find(bytes => bytes[0] === 0x7F && bytes[1] === mode - 0x40);
+    return { text: rejected ? 'Consulta recusada pela central' : 'Sem resposta válida', verified: false };
+  }
+  const codes = new Set();
+  for (const bytes of matching) {
+    for (let index = 2; index < bytes.length; index += 2) {
+      const high = bytes[index];
+      const low = bytes[index + 1];
+      codes.add('PCBU'[high >> 6] + ((high >> 4) & 3) +
+        (high & 15).toString(16).toUpperCase() + low.toString(16).padStart(2, '0').toUpperCase());
+    }
+  }
+  return { text: codes.size ? [...codes].join(', ') : 'Nenhum código', verified: true };
+}
+
+const uuid = part => '0000' + part + '-0000-1000-8000-00805f9b34fb';
+const serviceId = uuid('18f0');
+const scan = document.querySelector('#scan');
+const save = document.querySelector('#save');
+const status = document.querySelector('#status');
+const results = document.querySelector('#results');
+const rawLog = document.querySelector('#raw');
+const details = document.querySelector('#details');
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+let report = '';
+
+if (!navigator.bluetooth?.requestDevice) {
+  status.textContent = 'Bluetooth indisponível nesta página. Abra em um navegador com Web Bluetooth.';
+  scan.disabled = true;
+}
+
+function adapterSession(reader, writer) {
+  let pending;
+  const onData = event => {
+    if (!pending) return;
+    pending.buffer += decoder.decode(event.target.value);
+    const end = pending.buffer.indexOf('>');
+    if (end !== -1) pending.finish(null, pending.buffer.slice(0, end).trim());
+  };
+  reader.addEventListener('characteristicvaluechanged', onData);
+  return {
+    query(command) {
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => finish(new Error('Tempo de resposta esgotado.')), 4500);
+        function finish(error, value) {
+          if (pending?.finish !== finish) return;
+          clearTimeout(timeout);
+          pending = undefined;
+          if (error) reject(error);
+          else resolve(value);
+        }
+        pending = { buffer: '', finish };
+        const data = encoder.encode(command + '\r');
+        Promise.resolve().then(() => {
+          if (writer.properties.write && writer.writeValueWithResponse) return writer.writeValueWithResponse(data);
+          if (writer.properties.writeWithoutResponse && writer.writeValueWithoutResponse) {
+            return writer.writeValueWithoutResponse(data);
+          }
+          return writer.writeValue(data);
+        }).catch(finish);
+      });
+    },
+    detach() {
+      reader.removeEventListener('characteristicvaluechanged', onData);
+    },
+  };
+}
+
+function appendResults(module, readings) {
+  const card = document.createElement('section');
+  const heading = document.createElement('h2');
+  heading.textContent = module.name;
+  const list = document.createElement('dl');
+  for (const reading of readings) {
+    const label = document.createElement('dt');
+    label.textContent = reading.name;
+    const value = document.createElement('dd');
+    value.textContent = reading.text;
+    list.append(label, value);
+  }
+  card.append(heading, list);
+  results.append(card);
+}
+
+scan.addEventListener('click', async () => {
+  scan.disabled = true;
+  save.disabled = true;
+  results.replaceChildren();
+  rawLog.textContent = '';
+  details.hidden = true;
+  report = '';
+  let device;
+  let session;
+  let verified = 0;
+  const timestamp = new Date();
+  const lines = ['Savana Connect | Códigos de falha', timestamp.toISOString()];
+  const raw = [];
+  try {
+    status.textContent = 'Selecione o IOS‑Vlink.';
+    device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'IOS-Vlink' }, { namePrefix: 'IOS-VLINK' }, { namePrefix: 'iOS-Vlink' }, { services: [serviceId] }],
+      optionalServices: [serviceId],
+    });
+    status.textContent = 'Conectando ao adaptador…';
+    const gatt = await device.gatt.connect();
+    const service = await gatt.getPrimaryService(serviceId);
+    const reader = await service.getCharacteristic(uuid('2af0'));
+    const writer = await service.getCharacteristic(uuid('2af1'));
+    session = adapterSession(reader, writer);
+    await reader.startNotifications();
+
+    async function setup(command) {
+      const output = await session.query(command);
+      if (!/\bOK\b/.test(output)) throw new Error('O adaptador recusou ' + command + '.');
+    }
+
+    for (const command of ['ATE0', 'ATL0', 'ATS0', 'ATH1', 'ATSP6', 'ATCAF1', 'ATCFC1']) await setup(command);
+    for (const module of modules) {
+      status.textContent = 'Lendo ' + module.name.toLowerCase() + '…';
+      await setup('ATSH' + module.request);
+      const readings = [];
+      for (const mode of modes) {
+        const output = await session.query(mode.command);
+        raw.push(module.name + ' | ' + mode.command + '\n' + (output || '(vazio)'));
+        const reading = decodeDtcResponse(output, module.reply, mode.reply);
+        verified += Number(reading.verified);
+        readings.push({ name: mode.name, ...reading });
+        lines.push(module.name + ' | ' + mode.name + ' | ' + reading.text);
+      }
+      appendResults(module, readings);
+    }
+    status.textContent = verified === 6 ? 'Leitura concluída.' :
+      verified ? 'Leitura parcial. Confira as consultas sem resposta.' : 'Nenhuma consulta recebeu resposta válida.';
+  } catch (error) {
+    status.textContent = error.name === 'NotFoundError' ? 'Seleção do adaptador cancelada.' :
+      'Leitura interrompida. ' + error.message;
+  } finally {
+    if (session && device.gatt.connected) {
+      try {
+        for (const command of ['ATSH7DF', 'ATSP0', 'ATH0']) await session.query(command);
+      } catch {
+        // The report remains available if the vehicle or adapter turned off.
+      }
+    }
+    session?.detach();
+    if (device?.gatt.connected) device.gatt.disconnect();
+    if (raw.length) {
+      lines.push(status.textContent);
+      rawLog.textContent = raw.join('\n\n');
+      details.hidden = false;
+      report = lines.join('\n') + '\n\nRespostas brutas\n\n' + rawLog.textContent;
+      save.disabled = false;
+    }
+    scan.disabled = false;
+  }
+});
+
+save.addEventListener('click', () => {
+  const url = URL.createObjectURL(new Blob([report], { type: 'text/plain;charset=utf-8' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'savana-diagnostico-' + new Date().toISOString().replace(/[:.]/g, '-') + '.txt';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+});
+</script>
+</body>
+</html>

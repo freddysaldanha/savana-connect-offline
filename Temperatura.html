@@ -1,0 +1,147 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Temperatura externa • Savana</title><style>
+    :root {
+      font-family: system-ui, sans-serif;
+      color: #f3f5ee;
+      background: #131710;
+      line-height: 1.5;
+    }
+    body { margin: 0; }
+    main { max-width: 32rem; margin: auto; padding: clamp(1.25rem, 6vw, 3rem); }
+    h1 { margin: 0; font-size: clamp(2rem, 9vw, 3.25rem); line-height: 1.05; }
+    header p { color: #c4cbbb; margin: .75rem 0 1.75rem; }
+    section { background: #1d241a; border: 1px solid #394535; border-radius: 1rem; padding: 1.25rem; }
+    h2 { margin: 0 0 .5rem; font-size: 1.2rem; }
+    #status { min-height: 3em; margin: 0 0 1rem; overflow-wrap: anywhere; }
+    button {
+      width: 100%; min-height: 3rem; border-radius: .6rem; border: 1px solid transparent;
+      padding: .6rem .9rem; font: inherit; font-weight: 650; cursor: pointer;
+      background: #c6e694; color: #151c0f;
+    }
+    button:disabled { opacity: .55; cursor: default; }
+    button.secondary { margin-top: .65rem; background: transparent; color: #f3f5ee; border-color: #647459; }
+    [hidden] { display: none; }
+    details { margin-top: 1.25rem; color: #c4cbbb; overflow-wrap: anywhere; }
+    summary { cursor: pointer; }
+    ul { margin: .6rem 0 0; padding-left: 1.25rem; font-size: .88rem; }
+  </style>
+<style>
+  a { color: #c6e694; }
+  section { margin-bottom: 1rem; }
+  dt { color: #c4cbbb; margin-top: .65rem; }
+  dd { margin: 0; }
+  pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: .8rem; }
+</style>
+</head><body><main><header><a href="./">Savana Connect</a><h1>Temperatura externa</h1><p>Captura CAN passiva, somente leitura. Com a Savana estacionada, ligue a ignição, feche outras abas que usam o OBD e mantenha esta tela aberta.</p></header><section><label for="temp">Temperatura indicada no painel (°C)</label><input id="temp" type="number" step="1" min="-50" max="80" placeholder="Ex.: 31" style="box-sizing:border-box;width:100%;padding:12px;font-size:18px;margin:8px 0 18px;border:1px solid #647459;border-radius:8px"><p id="status" role="status">Pronto para conectar.</p><button id="scan">Iniciar captura CAN</button><button id="save" class="secondary" disabled>Exportar JSON</button></section><div id="results"></div><details id="details" hidden><summary>Respostas brutas</summary><pre id="raw"></pre></details></main><script>
+const uuid = part => '0000' + part + '-0000-1000-8000-00805f9b34fb';
+const serviceId = uuid('18f0');
+const scan = document.querySelector('#scan');
+const save = document.querySelector('#save');
+const status = document.querySelector('#status');
+const results = document.querySelector('#results');
+const rawLog = document.querySelector('#raw');
+const details = document.querySelector('#details');
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+let report = null;
+let captureRunning = false;
+
+if (!navigator.bluetooth?.requestDevice) {
+  status.textContent = 'Bluetooth indisponível nesta página. Abra em um navegador com Web Bluetooth.';
+  scan.disabled = true;
+}
+
+function adapterSession(reader, writer) {
+  let pending, capture;
+  const onData = event => {
+    if (capture) { capture(decoder.decode(event.target.value)); return; }
+    if (!pending) return;
+    pending.buffer += decoder.decode(event.target.value);
+    const end = pending.buffer.indexOf('>');
+    if (end !== -1) pending.finish(null, pending.buffer.slice(0, end).trim());
+  };
+  reader.addEventListener('characteristicvaluechanged', onData);
+  return {
+    query(command) {
+      return new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => finish(new Error('Tempo de resposta esgotado.')), 4500);
+        function finish(error, value) {
+          if (pending?.finish !== finish) return;
+          clearTimeout(timeout);
+          pending = undefined;
+          if (error) reject(error);
+          else resolve(value);
+        }
+        pending = { buffer: '', finish };
+        const data = encoder.encode(command + '\r');
+        Promise.resolve().then(() => {
+          if (writer.properties.write && writer.writeValueWithResponse) return writer.writeValueWithResponse(data);
+          if (writer.properties.writeWithoutResponse && writer.writeValueWithoutResponse) {
+            return writer.writeValueWithoutResponse(data);
+          }
+          return writer.writeValue(data);
+        }).catch(finish);
+      });
+    },
+    async monitor(ms) {
+      let raw='', stop=false, chunks=0, truncated=false, interrupted=false;
+      const startedAt=Date.now();
+      const write = bytes => writer.properties.write && writer.writeValueWithResponse ? writer.writeValueWithResponse(bytes) : writer.writeValueWithoutResponse ? writer.writeValueWithoutResponse(bytes) : writer.writeValue(bytes);
+      capture = chunk => { chunks++; const available=200000-raw.length; if(available>0) raw+=chunk.slice(0,available); if(chunk.length>available) truncated=true; if(chunk.includes('>')) stop=true; };
+      try {
+        await write(encoder.encode('ATMA\r'));
+        const deadline=Date.now()+ms;
+        while(!stop && Date.now()<deadline) await new Promise(r=>setTimeout(r,100));
+        if(!stop){ interrupted=true; await write(encoder.encode('\r')); const end=Date.now()+3000; while(!stop && Date.now()<end) await new Promise(r=>setTimeout(r,100)); }
+        return {raw,chunks,truncated,interrupted,prompt:stop,elapsedMs:Date.now()-startedAt};
+      } catch(error) { return {raw,chunks,truncated,interrupted,prompt:false,elapsedMs:Date.now()-startedAt,error:error.message}; } finally {capture=undefined;}
+    },
+    detach() {
+      reader.removeEventListener('characteristicvaluechanged', onData);
+    },
+  };
+}
+
+
+scan.addEventListener('click',async()=>{
+ const v=document.querySelector('#temp');
+ if(!v.value || !v.checkValidity()){status.textContent='Digite a temperatura que aparece no painel.';return;}
+ scan.disabled=true;save.disabled=true;captureRunning=true;report={version:2,mode:'passive-can',at:new Date().toISOString(),panelC:Number(v.value),queries:[],captures:[]};let device,session,safeToConfigure=true;
+ const log=async c=>{const at=Date.now();const raw=await session.query(c);report.queries.push({command:c,at,raw});return raw;};
+ const setup=async c=>{if(!/\bOK\b/i.test(await log(c)))throw new Error('Adaptador recusou '+c);};
+ try{
+  status.textContent='Selecione o IOS-Vlink.';
+  device=await navigator.bluetooth.requestDevice({filters:[{namePrefix:'IOS-Vlink'},{namePrefix:'IOS-VLINK'},{namePrefix:'iOS-Vlink'},{services:[serviceId]}],optionalServices:[serviceId]});
+  const gatt=await device.gatt.connect(),service=await gatt.getPrimaryService(serviceId);
+  const reader=await service.getCharacteristic(uuid('2af0')),writer=await service.getCharacteristic(uuid('2af1'));
+  session=adapterSession(reader,writer);await reader.startNotifications();
+  status.textContent='Preparando monitoramento passivo…';
+  // No diagnostic requests are sent to the vehicle. Adapter commands only.
+  // Fail closed if silent mode or any required setup is rejected.
+  for(const c of ['ATE0','ATL0','ATS1','ATH1','ATCSM1','ATSP6','ATCAF0','ATCRA'])await setup(c);
+  for(let group=0;group<8;group++){
+    const cf=(group*256).toString(16).padStart(3,'0').toUpperCase();
+    status.textContent='Captura passiva '+(group+1)+'/8. Mantenha a ignição ligada.';
+    await setup('ATCF'+cf);await setup('ATCM700');
+    const at=Date.now();safeToConfigure=false;
+    const capture=await session.monitor(3750);
+    report.captures.push({filter:cf,mask:'700',at,...capture});
+    safeToConfigure=capture.prompt;
+    if(!safeToConfigure) throw new Error('O monitor não retornou ao prompt. Desconecte e reconecte o adaptador antes de voltar à telemetria');
+  }
+  const frameCount=report.captures.reduce((n,c)=>n+c.raw.split(/[\r\n]+/).filter(line=>/^[0-9A-Fa-f]{3}\s+[0-9A-Fa-f]{2}(?:\s+[0-9A-Fa-f]{2})*$/.test(line.trim())).length,0);
+  report.frameCount=frameCount;
+  status.textContent=frameCount ? 'Teste concluído: '+frameCount+' mensagens CAN registradas. Exporte o JSON.' : 'Teste encerrado, sem mensagens CAN reconhecidas. Exporte o JSON para análise.';
+ }catch(e){status.textContent='Teste parcial: '+e.message+'. Compartilhe o JSON disponível.';report.error=e.message;}
+ finally{
+   if(safeToConfigure&&session&&device?.gatt.connected){try{for(const c of ['ATCRA','ATCAF1','ATS0','ATH0','ATSH7E0'])await setup(c);}catch(e){report.cleanupError=e.message;status.textContent+=' Reabra o aplicativo após reconectar o adaptador.';}}
+   session?.detach();if(device?.gatt.connected)device.gatt.disconnect();
+   report.endedAt=new Date().toISOString();captureRunning=false;save.disabled=false;scan.disabled=false;rawLog.textContent=JSON.stringify(report,null,2);details.hidden=false;
+ }
+});
+document.querySelector('header a').addEventListener('click',event=>{if(captureRunning){event.preventDefault();status.textContent='Aguarde a conclusão da captura antes de voltar.';}});
+save.addEventListener('click',async()=>{
+ const file=new File([JSON.stringify(report,null,2)],'savana-temperatura-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json',{type:'application/json'});
+ try{if(navigator.share && (!navigator.canShare||navigator.canShare({files:[file]}))){await navigator.share({files:[file]});return;}}catch(e){if(e.name==='AbortError')return;}
+ const url=URL.createObjectURL(file),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+</script></body></html>

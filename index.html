@@ -1,0 +1,2212 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0b1114">
+  <title>Savana Connect 2.29</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <style>
+:root {
+  color-scheme: dark;
+  font-family: system-ui, sans-serif;
+  color: #edf6f5;
+  background: #0b1114;
+  --surface: #142025;
+  --line: #304348;
+  --muted: #adbec1;
+  --accent: #6ce5ce;
+  --warning: #ffd188;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+.panel {
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: min(100%, 75rem);
+  margin-inline: auto;
+  display: grid;
+  align-content: center;
+  gap: .55rem;
+  padding: max(.55rem, env(safe-area-inset-top)) max(.65rem, env(safe-area-inset-right))
+           max(.55rem, env(safe-area-inset-bottom)) max(.65rem, env(safe-area-inset-left));
+}
+.top, .card-head, .connection, .tools { display: flex; align-items: center; gap: .5rem; }
+.top, .card-head { justify-content: space-between; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.15rem, 4vw, 1.65rem); font-weight: 720; white-space: nowrap; }
+h1 span { color: var(--accent); }
+h2, button, .badge { font-size: .9rem; }
+button {
+  min-height: 44px;
+  border: 1px solid var(--line);
+  border-radius: .5rem;
+  padding: .35rem .65rem;
+  background: #1d3035;
+  color: inherit;
+  font-family: inherit;
+  font-weight: 630;
+  touch-action: manipulation;
+  cursor: pointer;
+}
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .76; cursor: default; }
+button[aria-pressed="true"] { color: #082823; background: var(--accent); border-color: var(--accent); }
+button[data-scan]:not(:disabled) { color: var(--accent); border-color: #3a7870; }
+.card { padding: .55rem .65rem; border: 1px solid var(--line); background: var(--surface); border-radius: .7rem; }
+.card-head { min-width: 0; }
+.connection { justify-content: flex-end; min-width: 0; }
+.connection p { font-size: .8rem; color: var(--muted); text-align: right; }
+.battery-grid, .fridge-grid {
+  display: grid;
+  gap: .4rem .65rem;
+  align-items: stretch;
+  margin-top: .3rem;
+}
+.battery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.fridge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, .9fr); }
+.metric { min-width: 0; padding: .15rem .5rem .15rem .1rem; border-right: 1px solid var(--line); text-align: left; }
+.metric span, .metric small, .runtime, .network-note { color: var(--muted); font-size: .875rem; }
+.metric strong { display: block; color: #f4fdfc; font-size: clamp(1.1rem, 5vw, 1.75rem); line-height: 1.07; }
+.metric small { display: block; }
+.metric b, .runtime b { font-weight: 600; }
+.metric:first-child strong { color: var(--accent); }
+.metric strong, .runtime b { font-variant-numeric: tabular-nums; }
+progress { appearance: none; display: block; width: 95%; height: .35rem; margin-top: .4rem; border: 0; }
+progress::-webkit-progress-bar { border-radius: 1rem; background: #2f474b; }
+progress::-webkit-progress-value { border-radius: 1rem; background: var(--accent); }
+.battery-side { grid-column: 1 / -1; display: flex; align-items: center; gap: .35rem; }
+.switches { display: flex; gap: .35rem; flex: 1; }
+.switches button { flex: 1; }
+.runtime { align-self: center; text-align: right; }
+.zone { background: #1a2b30; padding: .25rem .55rem; }
+.power { align-self: stretch; }
+.power b { display: block; }
+.network-note { margin-top: .15rem; }
+.badge { border-radius: .35rem; padding: .2rem .5rem; background: #233235; color: var(--muted); }
+.badge[data-state="online"] { background: #207d3c; color: #fff; }
+.badge[data-state="other"] { background: #26332d; color: #f4fdfc; }
+.badge[data-state="unavailable"] { color: var(--warning); }
+dialog {
+  background: var(--surface); color: inherit; border: 1px solid var(--line); border-radius: .7rem;
+  width: min(32rem, calc(100% - 3rem)); max-height: 85dvh; padding: 1rem; overflow: auto;
+}
+dialog::backdrop { background: #040909bd; }
+dialog ul { padding-inline-start: 1.25rem; color: var(--muted); overflow-wrap: anywhere; }
+dialog details { margin-top: .65rem; }
+.choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: .4rem; margin: .85rem 0 .5rem; }
+.back { width: 100%; }
+@media (orientation: landscape) and (min-width: 560px) {
+  .card { display: grid; align-content: center; padding-block: .23rem; }
+  .battery-grid { grid-template-columns: 1fr 1.2fr 1.2fr 1.35fr; }
+  .fridge-grid { grid-template-columns: 1.2fr 1.2fr 1.35fr; }
+  .battery-side { grid-column: auto; display: grid; align-self: center; gap: .15rem; }
+  .runtime { margin-top: -.05rem; }
+  .compact { grid-template-columns: minmax(0, 2fr) minmax(0, 1.65fr); align-items: center; gap: .75rem; }
+  .starlink { grid-template-columns: minmax(0, 1.55fr) minmax(0, 2fr); }
+  .network-note { text-align: right; }
+}
+@media (orientation: landscape) and (max-height: 410px), (max-width: 390px) {
+  .panel { gap: .32rem; }
+  .top button, .connection button { min-height: 34px; }
+  .card { padding: .2rem .5rem; }
+  .battery-grid, .fridge-grid { margin-top: .15rem; gap: .18rem .5rem; }
+  .metric strong { font-size: clamp(1.05rem, 4vh, 1.5rem); }
+  .metric small, .connection p, .network-note, .runtime { font-size: .8rem; }
+}
+@media (max-width: 485px) and (orientation: portrait) {
+  .connection p { max-width: 7.4rem; }
+  .card-head { flex-wrap: wrap; }
+}
+
+
+html, body { background-color: #0b1114; }
+
+@media (orientation: landscape) and (min-width: 560px) {
+  .panel {
+    width: 100%;
+    align-content: center;
+    padding-left: max(.5rem, env(safe-area-inset-left));
+    padding-right: max(.5rem, env(safe-area-inset-right));
+  }
+  .starlink { display: block; }
+  .starlink .badge { white-space: nowrap; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 520px) {
+  .panel { gap: .3rem; }
+  .top h1 { font-size: 1.15rem; }
+  .top button, .connection button { min-height: 32px; padding: .2rem .5rem; }
+  .card { padding: .25rem .5rem; }
+  .card h2, .metric span, .metric small, .runtime { font-size: .875rem; }
+  .metric strong { font-size: 1.3rem; }
+  .battery-grid, .fridge-grid { margin-top: .16rem; }
+  .zone { padding-block: .15rem; }
+  .starlink .card-head { min-height: 28px; }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 365px) {
+  .panel {
+    padding-top: max(.25rem, env(safe-area-inset-top));
+    padding-bottom: max(.25rem, env(safe-area-inset-bottom));
+    gap: .23rem;
+  }
+  .battery .card-head, .fridge .card-head { gap: .3rem; }
+  .battery-grid, .fridge-grid { gap: .15rem .38rem; }
+  .metric { padding-block: .06rem; }
+  .metric strong { font-size: 1.12rem; }
+  .zone, .power, .switches button { min-height: 40px; }
+}
+
+
+.vehicle-devices {
+  display: grid;
+  gap: inherit;
+  min-width: 0;
+}
+.engine {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  padding: .65rem .75rem;
+  background: radial-gradient(ellipse at 50% 43%, #1b3236, var(--surface) 76%);
+}
+.engine .card-head { width: 100%; }
+.transmission-readings {
+  display: grid;
+  grid-template-columns: minmax(2.5rem, .8fr) minmax(4.6rem, 1.35fr) minmax(2.5rem, .8fr) minmax(3.5rem, 1.1fr);
+  align-items: center;
+  width: min(100%, 32rem);
+  margin: .1rem 0 .55rem;
+  padding: .4rem 0;
+  border-block: 1px solid var(--line);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.transmission-readings > div + div { border-inline-start: 1px solid var(--line); }
+.instrument-label, .instrument-unit { color: var(--muted); font-size: .75rem; }
+.instrument-label { display: block; line-height: 1.15; }
+.transmission-readings strong {
+  font-size: 1.2rem;
+  line-height: 1.15;
+}
+.transmission-temperature { white-space: nowrap; }
+.transmission-temperature .instrument-label { white-space: normal; }
+.engine-face {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 26rem);
+  aspect-ratio: 1;
+  margin: .4rem 0;
+  container-type: inline-size;
+}
+.engine-face svg { display: block; width: 100%; height: 100%; }
+.dial-rim { fill: #0d191d; stroke: #507076; stroke-width: 2; }
+.dial-inset { fill: none; stroke: #293e44; }
+[data-rpm-segments] { fill: none; stroke: #344b4e; stroke-width: 8; }
+[data-rpm-segments] .filled, .rpm-needle { stroke: var(--accent); }
+.rpm-needle { stroke-width: 4; stroke-linecap: round; }
+.rpm-tick { stroke: #80999d; stroke-width: 1.25; }
+.rpm-tick.major { stroke: #d6e6e7; stroke-width: 1.8; }
+.rpm-number {
+  fill: #e5f0f1;
+  font-size: 15px;
+  font-weight: 650;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+[data-turbo-segments] { fill: none; stroke: #35423e; stroke-width: 9; }
+[data-turbo-segments] .filled { stroke: var(--warning); }
+.engine-values {
+  position: absolute;
+  inset: 0;
+  text-align: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.engine-values > div { position: absolute; inset-inline: 0; }
+.rpm-value { top: 40%; }
+.rpm-value strong {
+  display: block;
+  color: #f4fdfc;
+  font-size: 13cqw;
+  font-weight: 750;
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+.engine-label, .engine-unit { font-size: clamp(.72rem, 5cqw, .95rem); color: var(--muted); }
+.turbo-value { top: 65%; }
+.turbo-value .engine-label { display: block; color: var(--warning); }
+.turbo-value strong { color: var(--warning); font-size: 9cqw; line-height: 1.1; }
+
+@media (orientation: landscape) and (min-width: 560px), (min-width: 900px) {
+  .panel {
+    width: min(100%, 75rem);
+    grid-template-columns: minmax(15rem, .9fr) minmax(0, 1.1fr);
+    align-items: stretch;
+  }
+  .top { grid-column: 1 / -1; }
+  .vehicle-devices { grid-template-rows: 1fr 1fr auto; }
+  .engine-face { width: min(100%, 26rem, max(11rem, calc(100dvh - 9.75rem))); }
+}
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 820px) {
+  .battery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .battery-side { grid-column: 1 / -1; display: flex; }
+  .battery-side button { min-height: 32px; }
+}
+
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 450px) {
+  .engine { padding-block: .3rem; }
+  .engine-face { margin-block: .2rem; }
+  .transmission-readings { margin-bottom: .3rem; padding-block: .25rem; }
+  .instrument-label, .instrument-unit { font-size: .7rem; }
+}
+
+.engine-bands { display: none; }
+.band-preview .engine-face { display: none; }
+.band-preview .engine-bands {
+  width: 100%;
+  max-width: 42rem;
+  display: grid;
+  gap: 0;
+  margin: .65rem 0 .45rem;
+}
+.engine-band {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(4.5rem, 10vw, 8rem);
+  gap: .4rem;
+  align-items: center;
+}
+.engine-band + .engine-band { margin-top: -.25rem; }
+.engine-band svg { display: block; width: 100%; overflow: visible; }
+.rpm-band { color: var(--accent); }
+.turbo-band { color: #ffad55; }
+.band-segment {
+  fill: none;
+  stroke: #2d4b4d;
+  stroke-linejoin: round;
+  stroke-width: 24;
+}
+.turbo-band .band-segment { stroke: #503d32; }
+.engine-band .band-segment.filled { stroke: currentColor; }
+.band-scale {
+  fill: #c6d4d6;
+  font-size: 15px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.band-tick { stroke: #8ba0a3; stroke-width: 1; }
+.band-reading {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.band-reading strong {
+  display: block;
+  font-size: clamp(1.45rem, 3.5vw, 3.4rem);
+  line-height: 1;
+  letter-spacing: -.045em;
+}
+.band-reading span { color: var(--muted); font-size: .75rem; }
+@media (orientation: landscape) and (min-width: 560px) {
+  .band-preview .panel { grid-template-columns: minmax(15rem, 1.05fr) minmax(0, .95fr); }
+}
+
+.engine-secondary {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: .65rem;
+  width: min(100%, 32rem);
+  margin-bottom: .55rem;
+  font-variant-numeric: tabular-nums;
+}
+.diesel-reading, .load-reading {
+  min-height: 2.35rem;
+  align-items: center;
+  padding: .35rem .65rem;
+  border: 1px solid var(--line);
+  border-radius: .55rem;
+  background: #0d191d;
+}
+.diesel-reading { display: flex; gap: .45rem; color: var(--warning); }
+.diesel-reading svg {
+  width: 1.12rem;
+  height: 1.12rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.load-reading {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .1rem .35rem;
+  color: var(--accent);
+}
+.load-reading > span { grid-column: 1 / -1; font-size: .75rem; color: var(--muted); }
+.load-reading strong { min-width: 3ch; text-align: right; }
+.load-segments { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: clamp(2px, .3vw, 4px); }
+.load-segments span { height: .48rem; border-radius: .13rem; background: #304748; }
+.load-segments span.filled { background: var(--accent); }
+
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 450px) {
+  .engine-face { width: min(100%, 26rem, max(9rem, calc(100dvh - 12.25rem))); }
+  .engine-secondary { margin-bottom: .25rem; }
+}
+
+.connection p { overflow-wrap: anywhere; }
+
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 450px) {
+  .panel {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-content: center;
+    padding-block: max(.2rem, env(safe-area-inset-top)) max(.2rem, env(safe-area-inset-bottom));
+    row-gap: .3rem;
+  }
+  .top { grid-column: 1 / -1; }
+  .band-preview .panel { grid-template-columns: minmax(0, 1.04fr) minmax(0, .96fr); }
+  .engine, .vehicle-devices .card { padding: .25rem .5rem; min-width: 0; }
+  .engine .card-head, .vehicle-devices .card-head { gap: .3rem; }
+  .connection { gap: .25rem; }
+  .connection p { font-size: .7rem; }
+  .connection button, .top button { min-height: 32px; padding: .18rem .42rem; font-size: .8rem; }
+  .band-preview .engine-bands { margin-block: .25rem .15rem; }
+  .engine-band { grid-template-columns: minmax(0, 1fr) 4.1rem; gap: .22rem; }
+  .engine-band svg { height: clamp(38px, 13dvh, 53px); }
+  .band-reading strong { font-size: clamp(1.42rem, 4vw, 2.25rem); }
+  .band-reading span { font-size: .69rem; }
+  .transmission-readings { padding-block: .2rem; margin-block: .1rem .28rem; }
+  .transmission-readings strong { font-size: 1.03rem; }
+  .engine-secondary { margin-bottom: 0; gap: .35rem; }
+  .diesel-reading, .load-reading { min-height: 2rem; padding: .24rem .4rem; }
+  .vehicle-devices { grid-template-rows: auto auto auto; gap: .28rem; }
+  .battery-grid, .fridge-grid { margin-top: .12rem; gap: .12rem .35rem; }
+  .metric { padding-block: .03rem; }
+  .metric strong { font-size: 1.05rem; }
+  .metric span, .metric small, .runtime { font-size: .72rem; }
+  .zone, .power, .switches button { min-height: 32px; padding-block: .12rem; }
+  .starlink .card-head { min-height: 22px; }
+  .starlink .badge { font-size: .75rem; }
+}
+
+@media (orientation: landscape) and (min-width: 520px) and (max-height: 335px) {
+  .engine { align-content: start; }
+  .top button, .connection button { min-height: 27px; }
+  .vehicle-devices .card { padding-block: .17rem; }
+  .starlink .card-head { min-height: 19px; }
+  .battery-grid { grid-template-columns: minmax(0, .85fr) repeat(2, minmax(0, 1.12fr)) minmax(0, 1.18fr); }
+  .battery-side { grid-column: auto; display: grid; gap: .15rem; }
+  .switches { gap: .12rem; }
+  .switches button { min-height: 27px; padding: .1rem .14rem; font-size: .74rem; }
+  .battery-side .runtime { text-align: left; }
+  .fridge-grid .zone { line-height: 1.13; }
+  .fridge-grid .zone strong { line-height: 1; }
+}
+
+.site-title { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
+.site-version { color: var(--muted); font-size: .68rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (orientation: landscape) and (min-width: 520px) and (max-width: 1000px) {
+  .panel {
+    width: 100%;
+    column-gap: .3rem;
+    padding-inline: max(.25rem, env(safe-area-inset-left)) max(.25rem, env(safe-area-inset-right));
+  }
+  .band-preview .engine-bands { max-width: none; }
+  .engine-band { grid-template-columns: minmax(0, 1fr) 3.95rem; }
+}
+@media (max-width: 385px) and (orientation: portrait) {
+  .top, .tools { gap: .28rem; }
+  .top button { padding-inline: .35rem; font-size: .8rem; }
+}
+  </style>
+<style>
+:root{--accent:#c5ee76;color-scheme:dark}
+html,body{min-height:100%;background:#0b110e}
+body{font-variant-numeric:tabular-nums}
+main.panel{box-sizing:border-box;width:100%;min-height:100dvh;max-width:none;margin:0;padding:max(.75rem,env(safe-area-inset-top)) max(.75rem,env(safe-area-inset-right)) max(.75rem,env(safe-area-inset-bottom)) max(.75rem,env(safe-area-inset-left));display:flex;flex-direction:column;gap:.65rem}
+body .panel .top{grid-area:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:.55rem}
+.site-title h1{font-size:clamp(1.2rem,4vw,2.1rem)}
+.panel .tools a{color:#dfeede;font-size:.8rem}
+.console-strip{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);overflow:hidden;background:#16231a;border:1px solid #405344;border-radius:1rem}
+body .panel .console-strip .engine,body .panel .console-strip .vehicle-devices{display:block;grid-area:auto;box-sizing:border-box;min-width:0;width:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+.console-strip .engine>.card-head,.console-strip .vehicle-devices .connection{display:none}
+.drive-grid{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);min-height:100%}
+.drive-side{min-width:0;padding:clamp(.65rem,1.6vw,1.1rem);display:flex;flex-direction:column;justify-content:center}
+.motor{border-right:1px solid #354a39}
+.turbo-hero{color:var(--accent);white-space:nowrap}
+.turbo-hero span{display:block;color:#b3c6ae;font-size:.75rem}
+.turbo-hero strong{font-size:clamp(2.7rem,6.65vw,5.6rem);line-height:1.1;font-weight:750;letter-spacing:-.055em}
+.turbo-hero small{margin-left:.2rem}
+.turbo-meter{margin:.52rem 0 .95rem}
+.load-meter{margin:-.28rem 0 .72rem}.load-meter .segment-strip i.lit{background:#92ddba}.load-head{display:flex;justify-content:space-between;gap:.25rem;color:#b3c6ae;font-size:.7rem;margin-bottom:.25rem}.load-head b{color:#b3ebd0}
+.turbo-scale{display:flex;justify-content:space-between;color:#a7b9a8;font-size:.65rem;margin-top:.2rem}
+.segment-strip{display:flex;gap:2px;height:.95rem}
+.segment-strip i,.shaft-track i{flex:1;min-width:0;min-height:0;background:#30463a;border-radius:1px}
+.segment-strip i.lit,.shaft-track i.lit{background:var(--accent)}
+.segment-strip i.lit:nth-child(n+16){background:#dbf6a4}
+.gear-line{display:flex;align-items:baseline;justify-content:center;gap:.3rem;color:#adc3b5;font-size:.68rem;margin-bottom:.4rem;white-space:nowrap}
+.gear-line strong{font-size:clamp(1.7rem,3.4vw,2.7rem);line-height:1;color:#edf7e9}
+.shift-body{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;column-gap:clamp(.38rem,1.15vw,1.05rem);row-gap:.32rem;align-items:stretch;width:100%;margin-top:.25rem}.shift-body>.gear-line{grid-column:1;grid-row:1;margin:0}.shift-body>.shift-values{grid-column:2;grid-row:2;padding:0;align-content:space-between;min-height:clamp(9rem,35vh,16rem)}
+.shaft-bars,.shaft-labels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;text-align:center;min-width:0}.shaft-bars{grid-column:1;grid-row:2;align-items:stretch}.shaft-labels{grid-column:1;grid-row:3}
+.shaft-labels span,.shaft-labels small{display:block;font-size:.67rem;white-space:nowrap}
+.shaft-track{display:flex;flex-direction:column-reverse;gap:3px;min-height:0;margin:0}
+.shaft-track[data-bar="shaft"] i.lit{background:#92ddba}
+.readout,.shift-values{display:grid;gap:.42rem;color:#afc1b2;font-size:.72rem}
+.readout{grid-template-columns:1fr 1fr}
+.rail-reading{grid-column:1/-1}
+.fuel-reading{grid-column:1/-1;color:#afc1b2;border-top:1px solid #354a39;padding-top:.4rem}.fuel-reading b{color:var(--accent);font-size:clamp(1.15rem,2.5vw,1.6rem)}
+.readout b,.shift-values b{display:block;color:#f2f5ed;font-size:clamp(.76rem,1.8vw,1.07rem);white-space:nowrap}
+.shift-values [data-car="slip"]{font-size:clamp(1rem,2.4vw,1.55rem);color:#e3f5c7}
+.lock-reading{display:grid;grid-template-columns:1fr;gap:.12rem}.lock-reading b[data-active="true"]{color:#92ddba}.lock-reading b[data-active="false"]{color:#afc1b2}.lock-duty{font-size:.68rem;color:#afc1b2}.lock-duty b{display:block;font-variant-numeric:tabular-nums}.shaft-labels [data-car="rpmSource"]{font-size:.59rem;color:#adc3b5}.shaft-labels [data-car="rpmSource"][data-fallback="true"]{color:#ffc77a}
+body .panel .console-strip .vehicle-devices{border-left:1px solid #405344;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,auto);align-content:stretch}
+body .panel .console-strip .vehicle-devices .card{grid-column:1;margin:0;padding:.45rem .75rem;background:transparent;border:0;border-radius:0;min-width:0;box-shadow:none;align-self:stretch}
+body .panel .console-strip .vehicle-devices .card+.card{border-top:1px solid #354a39}
+body .panel .vehicle-devices .metric,body .panel .vehicle-devices .power,body .panel .vehicle-devices [data-output]{background:#101d15;border-color:#344839}
+.charger-values{display:flex;flex-wrap:wrap;gap:.25rem 1rem;color:#afc1b2;font-size:.78rem}
+.charger-values b{color:#f0f4ec;margin-left:.3rem}
+.connection-settings{display:grid;gap:.35rem;margin:.65rem 0}
+.connection-settings>div{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.35rem;border-bottom:1px solid #344839}
+.connection-settings .connection{display:flex;align-items:center;gap:.35rem}
+.connection-settings p{font-size:.75rem;color:#b5c3b7}
+@media(max-width:680px) and (orientation:portrait){
+ .console-strip{grid-template-columns:minmax(0,1fr)}
+ body .panel .console-strip .vehicle-devices{border-left:0;border-top:1px solid #405344}
+ .panel .tools{flex-wrap:wrap}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .shaft-track{gap:2px}
+ body .panel .console-strip .vehicle-devices .card{padding:.3rem .5rem}
+ .drive-side{padding:.45rem}
+}
+
+/* Energy controls: stable columns and high-contrast, confirmed power states. */
+.battery .battery-grid {
+  grid-template-columns: minmax(0,.9fr) repeat(2,minmax(0,1.05fr));
+}
+.battery .battery-side {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  align-items: center;
+  min-width: 0;
+  gap: .5rem;
+}
+.battery .switches {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  min-width: 0;
+  gap: .3rem;
+}
+.battery .switches button {
+  width: 100%;
+  min-width: 0;
+  padding-inline: .15rem;
+  white-space: nowrap;
+}
+.battery .runtime {
+  min-width: 0;
+  text-align: right;
+  margin: 0;
+  line-height: 1.15;
+}
+.battery .runtime b { display: block; color: #f4fdfc; white-space: nowrap; }
+.battery .metric small .power-line { display: block; font: inherit; white-space: nowrap; line-height: 1.2; }
+.battery [data-reading="percent"] {
+  font-size: clamp(1.75rem,4vw,2.4rem);
+  white-space: nowrap;
+  letter-spacing: -.045em;
+}
+.battery .metric > strong { white-space: nowrap; }
+body .panel .vehicle-devices button[data-output],
+body .panel .vehicle-devices button[data-fridge-power] {
+  background: #26332d;
+  border: 1px solid #819488;
+  color: #f4fdfc;
+}
+body .panel .vehicle-devices button[data-output][aria-pressed="true"],
+body .panel .vehicle-devices button[data-fridge-power][aria-pressed="true"] {
+  background: #207d3c;
+  border-color: #75d98b;
+  color: #fff;
+}
+body .panel .vehicle-devices button[data-output]:disabled,
+body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; }
+.fridge .power { min-width: 0; padding-inline: .18rem; font-size: clamp(.72rem,1.6vw,.9rem); line-height: 1.2; }
+@media (orientation: landscape) and (max-height: 520px) {
+  .battery [data-reading="percent"] { font-size: 1.65rem; }
+  .battery .switches button { min-height: 32px; }
+}
+@media (orientation: landscape) and (max-height: 335px) {
+  .battery .switches button { min-height: 27px; }
+  .battery [data-reading="percent"] { font-size: 1.5rem; }
+}
+@media (orientation: landscape) and (min-width: 1100px) {
+  .battery .battery-grid { grid-template-columns: minmax(0,.95fr) repeat(2,minmax(0,1.05fr)) minmax(0,1.4fr); }
+  .battery .battery-side { grid-column: auto; grid-template-columns: minmax(0,1fr); gap: .2rem; }
+}
+</style>
+<style>.expedition-sharing{margin:.75rem 0;padding:.65rem;border:1px solid #435c48;border-radius:12px}.expedition-sharing h3{font-size:1rem;margin:0 0 .3rem}.expedition-sharing p{font-size:.75rem;color:#b5c3b7;margin:.3rem 0}.expedition-switch{display:flex;align-items:center;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid #344839;font-size:.9rem}.expedition-switch label{width:48px;height:28px;position:relative;display:block;flex-shrink:0}.expedition-switch input{width:100%;height:100%;opacity:0;position:absolute;z-index:1;cursor:pointer;margin:0}.expedition-switch i{display:block;background:#68746e;border-radius:30px;width:48px;height:28px;transition:.2s}.expedition-switch i:after{content:"";display:block;background:#fff;width:22px;height:22px;position:absolute;left:3px;top:3px;border-radius:50%;box-shadow:0 1px 4px #0004;transition:.2s}.expedition-switch input:checked+i{background:#34c759}.expedition-switch input:checked+i:after{transform:translateX(20px)}.expedition-switch input:focus-visible+i{outline:2px solid #fff}.exp-pair{display:flex;gap:.35rem;margin-top:.6rem}.exp-pair input{min-width:0;flex:1;background:#17271c;color:white;border:1px solid #435c48;border-radius:6px;padding:.45rem}.expedition-sharing [hidden]{display:none!important}</style></head>
+<body class="band-preview">
+  <main class="panel">
+    <header class="top">
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.29</span></span></h1></div>
+      <div class="tools">
+        <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
+      </div>
+    </header>
+    <div class="console-strip">
+    <section class="card engine" data-device="obd" aria-label="Telemetria do veículo">
+  <div class="card-head"><span class="drive-label">TELEMETRIA</span><div class="connection"><p role="status">Aguardando Bluetooth</p><button data-scan type="button" disabled>Conectar OBD2</button><button data-disconnect type="button" hidden>Desconectar</button></div></div>
+  <div class="drive-grid">
+    <article class="drive-side motor">
+      
+      <div class="turbo-hero"><span>Pressão do turbo</span><strong data-car="boost">—</strong><small>bar</small></div>
+      <div class="turbo-meter"><div class="segment-strip" data-bar="boost" aria-hidden="true"></div><div class="turbo-scale" aria-hidden="true"><span>0</span><span>1</span><span>2 bar</span></div></div>
+      <div class="load-meter"><div class="load-head"><span>Carga do motor</span><b data-car="load">—</b></div><div class="segment-strip" data-bar="load" aria-hidden="true"></div></div>
+      <div class="readout"><span>Admissão <b data-car="iat">—</b></span><span>Arrefecimento <b data-car="coolant">—</b></span><span class="rail-reading" title="Pressão medida no rail de injeção">Pressão do diesel <b data-car="rail">—</b></span><span class="fuel-reading">Diesel <b data-car="fuel">—</b></span></div>
+    </article>
+    <article class="drive-side caixa">
+      <div class="shift-body">
+        <div class="gear-line"><strong data-car="gear">—</strong><span>Marcha</span></div>
+        <div class="shaft-bars" aria-label="Rotações do motor e da entrada do câmbio">
+          <div class="shaft-track" data-bar="rpm" aria-hidden="true"></div>
+          <div class="shaft-track" data-bar="shaft" aria-hidden="true"></div>
+        </div>
+        <div class="shaft-labels"><div title="RPM do motor lido na central do câmbio (TCM); ECU é a reserva"><span>Motor</span><small data-car="rpm">—</small><small data-car="rpmSource">—</small></div><div><span>Entrada</span><small data-car="shaft">—</small><small style="font-size:.59rem;color:#adc3b5">TCM</small></div></div>
+        <div class="shift-values">
+          <span>Deslizamento <b data-car="slip">—</b></span>
+          <div class="lock-reading" title="Estado do solenoide e comando elétrico (duty cycle); não indicam diretamente o fechamento mecânico do conversor."><span>Lock-up <b data-car="lockup">—</b></span><span class="lock-duty">Comando <b data-car="lockDuty">—</b></span></div>
+            <span>Tubo <b data-car="tempPipe">—</b></span>
+            <span>Cárter <b data-car="temp">—</b></span>
+        </div>
+      </div>
+    </article>
+  </div>
+</section>
+    <div class="vehicle-devices">
+      <section class="card battery" data-device="ac70p" aria-labelledby="battery-title">
+        <div class="card-head">
+          <h2 id="battery-title">Bluetti AC70P</h2>
+          <div class="connection">
+            <p role="status">Aguardando Bluetooth</p>
+            <button type="button" data-scan disabled>Conectar</button>
+            <button type="button" data-disconnect hidden>Desconectar</button>
+          </div>
+        </div>
+        <div class="battery-grid" data-telemetry>
+          <div class="metric"><span>Bateria</span><strong data-reading="percent">—</strong><progress data-charge max="100" value="0" aria-label="Carga da bateria"></progress></div>
+          <div class="metric"><span>Entrada</span><strong data-reading="input">—</strong><small><span class="power-line">AC <b data-reading="inputAc">—</b></span><span class="power-line">DC <b data-reading="inputDc">—</b></span></small></div>
+          <div class="metric"><span>Saída</span><strong data-reading="output">—</strong><small><span class="power-line">AC <b data-reading="outputAc">—</b></span><span class="power-line">DC <b data-reading="outputDc">—</b></span></small></div>
+          <div class="battery-side"><div class="switches">
+            <button type="button" data-output="dc" aria-pressed="false" disabled>DC<b data-reading="dc" hidden>—</b></button>
+            <button type="button" data-output="ac" aria-pressed="false" disabled>AC<b data-reading="ac" hidden>—</b></button>
+          </div>
+          <p class="runtime">Autonomia <b data-reading="remaining">—</b></p></div>
+        </div>
+      </section>
+      <section class="card fridge" data-device="fridge" aria-labelledby="fridge-title">
+        <div class="card-head">
+          <h2 id="fridge-title">Geladeira Dreiha</h2>
+          <div class="connection">
+            <p role="status">Aguardando Bluetooth</p>
+            <button type="button" data-scan disabled>Conectar</button>
+            <button type="button" data-disconnect hidden>Desconectar</button>
+          </div>
+        </div>
+        <div class="fridge-grid">
+          <button class="metric zone" type="button" data-zone="1" disabled><span>Zona 1</span><strong data-temp="1">—</strong><small>Alvo <b data-target="1">—</b></small></button>
+          <button class="metric zone" type="button" data-zone="2" disabled><span>Zona 2</span><strong data-temp="2">—</strong><small>Alvo <b data-target="2">—</b></small></button>
+          <button class="power" type="button" data-fridge-power aria-pressed="false" disabled>Energia <b data-fridge-state>—</b></button>
+        </div>
+        <dialog data-temperature aria-labelledby="temperature-title">
+          <form method="dialog">
+            <h2 id="temperature-title">Temperatura</h2>
+            <div class="choices">
+              <button value="4">4 °C</button>
+              <button value="-4">−4 °C</button>
+              <button value="-18">−18 °C</button>
+            </div>
+            <button class="back" value="cancel">Voltar</button>
+          </form>
+        </dialog>
+      </section>
+      <section class="card charger" data-device="charger" aria-labelledby="charger-title">
+        <div class="card-head"><h2 id="charger-title">Charger 1</h2><div class="connection"><p role="status">Aguardando Bluetooth</p><button type="button" data-scan disabled>Conectar</button><button type="button" data-disconnect hidden>Desconectar</button></div></div>
+        <div class="charger-values" data-telemetry><span>Tensão do veículo <b data-reading="input">—</b></span><span>Potência de saída <b data-reading="power">—</b></span></div>
+      </section><section class="card starlink" aria-labelledby="starlink-title">
+        <div class="card-head">
+          <h2 id="starlink-title">Starlink</h2>
+          <span class="badge" data-internet data-state="checking" role="status">Verificando…</span>
+        </div>
+      </section>
+    </div>
+    </div>
+  </main>
+  <dialog data-diagnostics aria-labelledby="diagnostics-title">
+    <form method="dialog">
+      <div class="card-head"><h2 id="diagnostics-title">Diagnóstico</h2><button>Fechar</button></div>
+      <p class="network-note">As leituras dependem do Bluetooth do navegador.</p>
+      <details><summary>Modo offline</summary>
+        <p data-offline-status role="status">Preparando cópia local do painel…</p>
+        <p class="network-note">Abra o painel com internet uma vez e aguarde a confirmação. Não limpe o cache do Bluefy. As conexões Bluetooth não dependem da internet.</p>
+        <button type="button" data-offline-check>Verificar cópia e atualizações</button>
+        <button type="button" data-offline-apply hidden>Recarregar com atualização</button>
+      </details>
+      <div class="connection-settings" data-connection-settings></div>
+      <details><summary>Starlink · diagnóstico</summary>
+        <p data-starlink-detail role="status">Aguardando verificação da internet.</p>
+        <p class="network-note">Identifica o provedor pelo ASN (IP público), não pelo nome do Wi-Fi. VPN e Retransmissão Privada podem ocultar o provedor. A consulta usa IP.SB e, se necessário, IPinfo.</p>
+        <button type="button" data-starlink-check>Verificar agora</button>
+      </details>
+      <details><summary>Temperatura externa · diagnóstico</summary>
+        <p data-ambient-status role="status">Aguardando leitura OBD2.</p>
+      </details>
+      <section class="expedition-sharing" aria-label="Expedição Ushuaia">
+        <h3>Expedição Ushuaia</h3><p>Compartilhamento público no mapa da viagem.</p>
+        <div class="expedition-switch"><span>Compartilhar dados</span><label><input type="checkbox" id="exp-data" aria-label="Compartilhar dados"><i></i></label></div>
+        <div class="expedition-switch"><span>Compartilhar câmera</span><label><input type="checkbox" id="exp-camera" aria-label="Compartilhar câmera traseira"><i></i></label></div>
+        <p id="exp-status" role="status">Configure o envio para a expedição.</p><p id="exp-gps">GPS: aguardando autorização</p><p id="exp-camstatus">Câmera: desligada</p>
+        <div class="exp-pair"><input id="exp-key" type="password" autocomplete="off" placeholder="Código da expedição" aria-label="Código de envio da expedição"><button type="button" id="exp-pair">Vincular</button></div>
+        <button type="button" id="exp-unpair" hidden>Desvincular</button>
+      </section>
+      <ul id="diagnostics"><li id="startup">Aguardando o início do Bluetooth.</li></ul>
+      <details open data-log="obd"><summary>OBD2 da Savana</summary>
+        <button type="button" data-record-obd disabled>Iniciar gravação</button>
+        <button type="button" data-capture-can>Teste rápido · instrumentos / combustível / temperatura</button>
+        <button type="button" data-capture-full>Captura ampliada · CAN + OBD</button>
+        <button type="button" data-export-obd hidden>Exportar gravação</button>
+        <label data-obd-history hidden>Gravações neste aparelho
+          <select aria-label="Gravações neste aparelho"></select>
+        </label>
+        <p class="runtime" data-obd-record-count hidden></p>
+        <details data-obd-json hidden><summary>Gravação pronta</summary>
+          <a data-download-obd hidden>Baixar arquivo JSON</a>
+          <button type="button" data-copy-obd>Copiar gravação</button>
+          <textarea rows="5" readonly aria-label="Dados brutos da gravação OBD2"></textarea>
+        </details>
+        <p class="runtime" data-obd-record-status role="status"></p>
+        <ul></ul>
+      </details>
+      <details open data-log="ac70p"><summary>Bluetti AC70P</summary><ul></ul></details>
+      <details open data-log="charger"><summary>Charger 1</summary><ul></ul></details>
+      <details open data-log="fridge"><summary>Geladeira Dreiha</summary><ul></ul></details>
+      </form>
+  </dialog>
+  <script>
+(() => {
+  'use strict';
+
+  // Interoperability constants from the existing Canopy AC70P client.
+  const signingJwk = {"kty":"EC","crv":"P-256","d":"Txmhbj6Hvdm9JNPlSVuIBBURlDy8i5aa3pZB0PVq8zc","x":"PynhuLKdhCK7sODwkADPLuKTHaE82sgSn4wJ3qwH9Rk","y":"taxVCco_P1myNLd3eiMa5ZXKWqF0X9emK8TQIDcRfdE"};
+  const verifierBytes = fromHex('04A73ABF5D2232C8C1C72E68304343C272495E3A8FD6F30EA96DE2F4B3CE60B251EE21AC667CF8A71E18B46B664EAEFFE3C489F24F695B6411DB7E22CCC85A8594');
+  const initialKey = fromHex('459fc535808941f17091e0993ee3e93d');
+  const words = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
+  const p256 = { namedCurve: 'P-256' };
+  const signatureAlgorithm = { name: 'ECDSA', hash: 'SHA-256' };
+  const shifts = [7, 12, 17, 22, 5, 9, 14, 20, 4, 11, 16, 23, 6, 10, 15, 21];
+  const md5Constants = Uint32Array.from({length: 64}, (_, i) => Math.floor(Math.abs(Math.sin(i + 1)) * 2 ** 32));
+
+  function fromHex(hex) {
+    return Uint8Array.from(hex.match(/../g), byte => parseInt(byte, 16));
+  }
+
+  function join(...parts) {
+    const data = new Uint8Array(parts.reduce((length, part) => length + part.length, 0));
+    let offset = 0;
+    for (const part of parts) {
+      data.set(part, offset);
+      offset += part.length;
+    }
+    return data;
+  }
+
+  function word(bytes, offset = 0) {
+    return (bytes[offset] << 8) | bytes[offset + 1];
+  }
+
+  function md5Seed(seed) {
+    // The AC70P protocol hashes only four-byte seeds.
+    const message = new Uint32Array(16);
+    message[0] = new DataView(seed.buffer, seed.byteOffset, 4).getUint32(0, true);
+    message[1] = 0x80;
+    message[14] = 32;
+    const initial = [0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476];
+    let [a, b, c, d] = initial;
+    for (let i = 0; i < 64; i += 1) {
+      const round = i >>> 4;
+      let f;
+      let j;
+      switch (round) {
+        case 0: f = (b & c) | (~b & d); j = i; break;
+        case 1: f = (d & b) | (~d & c); j = (5 * i + 1) % 16; break;
+        case 2: f = b ^ c ^ d; j = (3 * i + 5) % 16; break;
+        default: f = c ^ (b | ~d); j = (7 * i) % 16;
+      }
+      const x = (a + f + md5Constants[i] + message[j]) | 0;
+      const shift = shifts[round * 4 + (i % 4)];
+      [a, b, c, d] = [d, (b + ((x << shift) | (x >>> (32 - shift)))) | 0, b, c];
+    }
+    const result = new DataView(new ArrayBuffer(16));
+    [a, b, c, d].forEach((value, i) => result.setUint32(i * 4, value + initial[i], true));
+    return new Uint8Array(result.buffer);
+  }
+
+  function keyFrame(type, payload) {
+    const body = join([type, payload.length], payload);
+    const sum = body.reduce((count, byte) => count + byte, 0);
+    return join([0x2a, 0x2a], body, [sum >> 8, sum & 255]);
+  }
+
+  function keyPayload(frame, type, length) {
+    const payload = frame.slice(4, -2);
+    const expected = keyFrame(type, payload);
+    if (payload.length !== length || expected.length !== frame.length ||
+        !expected.every((byte, i) => frame[i] === byte)) {
+      throw new Error('Mensagem inválida na sessão AC70P (etapa ' + type + ').');
+    }
+    return payload;
+  }
+
+  function crc(bytes) {
+    let value = 0xffff;
+    for (const byte of bytes) {
+      value ^= byte;
+      for (let bit = 0; bit < 8; bit += 1) {
+        value = (value >>> 1) ^ ((value & 1) ? 0xa001 : 0);
+      }
+    }
+    return value;
+  }
+
+  async function wrap(message, key, fixedIv) {
+    const seed = fixedIv ? new Uint8Array(0) : crypto.getRandomValues(new Uint8Array(4));
+    const iv = fixedIv || md5Seed(seed);
+    const padded = new Uint8Array(Math.ceil(message.length / 16) * 16);
+    padded.set(message);
+    const encrypted = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-CBC', iv}, key, padded));
+    // Web Crypto appends a PKCS#7 block. The AC70P uses zero padding instead.
+    return join([message.length >> 8, message.length & 255], seed, encrypted.slice(0, -16));
+  }
+
+  async function unwrap(frame, key, fixedIv) {
+    const length = word(frame);
+    const headerSize = fixedIv ? 2 : 6;
+    const encrypted = frame.slice(headerSize);
+    if (!length || encrypted.length !== Math.ceil(length / 16) * 16) {
+      throw new Error('Comprimento inválido na resposta da AC70P.');
+    }
+    const iv = fixedIv || md5Seed(frame.slice(2, 6));
+    // Supply a valid final padding block for Web Crypto to remove.
+    const padding = new Uint8Array(await crypto.subtle.encrypt(
+      {name: 'AES-CBC', iv: encrypted.slice(-16)}, key, new Uint8Array(0)
+    ));
+    const plain = await crypto.subtle.decrypt({name: 'AES-CBC', iv}, key, join(encrypted, padding));
+    return new Uint8Array(plain).slice(0, length);
+  }
+
+  function start(card, writer, report, recover, charger = false) {
+    const view = card.querySelector('[data-telemetry]');
+    const status = card.querySelector('[role="status"]');
+    const fields = Object.fromEntries(Array.from(view.querySelectorAll('[data-reading]'),
+      element => [element.dataset.reading, element]));
+    let buffer = new Uint8Array(0);
+    let stopped = false;
+    let pending;
+    const controls = Array.from(card.querySelectorAll('[data-output]'));
+    const chargeBar = card.querySelector('[data-charge]');
+    let timer;
+    let busy = false;
+    let latest;
+    let sessionKey;
+    let updatedAt = 0;
+
+    function show(message) {
+      status.textContent = message;
+    }
+
+    function refreshControls() {
+      controls.forEach(button => {
+        button.disabled = stopped || busy || !latest || Date.now() - updatedAt > 12000;
+        button.setAttribute('aria-pressed', String(Boolean(latest && latest[button.dataset.output] === 'Ligada')));
+      });
+    }
+
+    function stop() {
+      stopped = true;
+      clearTimeout(timer);
+      if (pending) pending.finish(new Error('Conexão encerrada.'));
+      for (const key of Object.keys(fields)) fields[key].textContent = '—';
+      latest = undefined;
+      if (chargeBar) chargeBar.value = 0;
+      refreshControls();
+    }
+
+    function deliver() {
+      if (!pending || buffer.length < 4) return;
+      const length = word(buffer) === 0x2a2a
+        ? buffer[3] + 6
+        : (pending.secure ? 6 : 2) + Math.ceil(word(buffer) / 16) * 16;
+      if (length > 512 || length < 6) {
+        pending.finish(new Error('Quadro Bluetooth inválido.'));
+      } else if (buffer.length >= length) {
+        const frame = buffer.slice(0, length);
+        buffer = buffer.slice(length);
+        pending.finish(null, frame);
+      }
+    }
+
+    function feed(value) {
+      if (stopped) return;
+      buffer = join(buffer, new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+      if (buffer.length > 768) {
+        buffer = new Uint8Array(0);
+        if (pending) pending.finish(new Error('Resposta Bluetooth excedeu o tamanho esperado.'));
+      }
+      deliver();
+    }
+
+    function receive(secure = false) {
+      return new Promise((resolve, reject) => {
+        if (stopped) { reject(new Error('Conexão encerrada.')); return; }
+        const timeout = setTimeout(() => finish(new Error('Tempo esgotado aguardando a Bluetti.')), 6000);
+        function finish(error, data) {
+          clearTimeout(timeout);
+          pending = undefined;
+          if (error) reject(error);
+          else resolve(data);
+        }
+        pending = { secure, finish };
+        deliver();
+      });
+    }
+
+    function send(payload) {
+      if (stopped) throw new Error('Conexão encerrada.');
+      if (typeof writer.writeValueWithResponse === 'function') {
+        return writer.writeValueWithResponse(payload);
+      }
+      return writer.writeValue(payload);
+    }
+
+    function aesKey(raw) {
+      return crypto.subtle.importKey('raw', raw, 'AES-CBC', false, ['encrypt', 'decrypt']);
+    }
+
+    async function negotiate() {
+      const challenge = keyPayload(await receive(), 1, 4);
+      const iv = md5Seed(challenge.reverse());
+      const temporary = await aesKey(initialKey.map((byte, i) => byte ^ iv[i]));
+      await send(keyFrame(2, iv.slice(8, 12)));
+      let peerFrame = await receive();
+      if (word(peerFrame) === 0x2a2a && peerFrame[2] === 3) peerFrame = await receive();
+      const peer = keyPayload(await unwrap(peerFrame, temporary, iv), 4, 128);
+      const peerPoint = peer.slice(0, 64);
+      const verifier = await crypto.subtle.importKey('raw', verifierBytes, {...p256, name: 'ECDSA'}, false, ['verify']);
+      if (!await crypto.subtle.verify(signatureAlgorithm, verifier, peer.slice(64), join(peerPoint, iv))) {
+        throw new Error('Assinatura da Bluetti inválida.');
+      }
+      const remote = await crypto.subtle.importKey('raw', join([4], peerPoint), {...p256, name: 'ECDH'}, false, []);
+      const local = await crypto.subtle.generateKey({...p256, name: 'ECDH'}, true, ['deriveBits']);
+      const localPoint = new Uint8Array(await crypto.subtle.exportKey('raw', local.publicKey)).slice(1);
+      const signer = await crypto.subtle.importKey('jwk', signingJwk, {...p256, name: 'ECDSA'}, false, ['sign']);
+      const signature = new Uint8Array(await crypto.subtle.sign(signatureAlgorithm, signer, join(localPoint, iv)));
+      await send(await wrap(keyFrame(5, join(localPoint, signature)), temporary, iv));
+      const accepted = keyPayload(await unwrap(await receive(), temporary, iv), 6, 1);
+      if (accepted[0] !== 0) throw new Error('A Bluetti recusou a sessão.');
+      const shared = await crypto.subtle.deriveBits({name: 'ECDH', public: remote}, local.privateKey, 256);
+      return aesKey(shared);
+    }
+
+    async function exchangeRegister(key, address, value, func) {
+      const request = Uint8Array.of(1, func, address >> 8, address & 255, value >> 8, value & 255);
+      const checksum = crc(request);
+      await send(await wrap(join(request, [checksum & 255, checksum >> 8]), key));
+      const reply = await unwrap(await receive(true), key);
+      const last = reply.length - 2;
+      if (reply.length < 5 || reply[0] !== 1 ||
+          crc(reply.slice(0, last)) !== (reply[last] | (reply[last + 1] << 8))) {
+        throw new Error('Resposta de leitura inválida da Bluetti.');
+      }
+      if (reply[1] === (0x80 | func) && reply.length === 5) {
+        const error = new Error('A Bluetti recusou a leitura do registrador ' + address + ' (código ' + reply[2] + ').');
+        error.modbusException = true;
+        throw error;
+      }
+      if (func === 6) {
+        if (last !== request.length || !request.every((byte, i) => byte === reply[i])) {
+          throw new Error('O equipamento não confirmou o comando.');
+        }
+        return;
+      }
+      const count = value;
+      if (reply[1] !== 3 || reply[2] !== count * 2 || reply.length !== count * 2 + 5) {
+        throw new Error('Resposta de leitura inesperada da Bluetti.');
+      }
+      return Array.from({length: count}, (_, i) => word(reply, 3 + 2 * i));
+    }
+
+    function registers(key, address, count) { return exchangeRegister(key, address, count, 3); }
+
+    async function snapshot(key) {
+      if (charger) {
+        const [input, , , power] = await registers(key, 15510, 4);
+        if (!input || input > 600 || power === 65535) return {input:'—', power:'—'};
+        return {input:new Intl.NumberFormat('pt-BR',{minimumFractionDigits:1}).format(input / 10)+' V', power:watts(power)};
+      }
+      const [ac, dc] = await registers(key, 2011, 2);
+      const charge = await registers(key, 102, 3).catch(error => {
+        if (!error.modbusException) throw error;
+        return registers(key, 102, 1);
+      });
+      const [dcOut, , acOut, , dcIn, , acIn] = await registers(key, 140, 7);
+      const [percent, mode, remaining] = charge;
+      if (percent > 100 || ac > 1 || dc > 1 || [dcOut, acOut, dcIn, acIn].includes(65535)) {
+        throw new Error('A Bluetti enviou valores fora da faixa esperada.');
+      }
+      const output = dcOut + acOut;
+      return {
+        percent: words.format(percent) + '%', input: watts(dcIn + acIn), output: watts(output),
+        inputAc: watts(acIn), inputDc: watts(dcIn), outputAc: watts(acOut), outputDc: watts(dcOut),
+        ac: ac ? 'Ligada' : 'Desligada', dc: dc ? 'Ligada' : 'Desligada',
+        remaining: mode === 2 && output > 0 && remaining > 0 && remaining !== 65535
+          ? words.format(remaining / 10) + ' h' : '—',
+      };
+    }
+
+    function watts(value) {
+      return words.format(value) + ' W';
+    }
+
+    async function poll(action) {
+      if (stopped || busy) return;
+      clearTimeout(timer);
+      busy = true;
+      refreshControls();
+      try {
+        if (action) {
+          show('Confirmando saída…');
+          await exchangeRegister(sessionKey, action.output === 'ac' ? 2011 : 2012, action.on ? 1 : 0, 6);
+          await new Promise(resolve => setTimeout(resolve, 650));
+          if (stopped) return;
+        }
+        const values = await snapshot(sessionKey);
+        if (stopped) return;
+        latest = values;
+        updatedAt = Date.now();
+        for (const [name, value] of Object.entries(values)) fields[name].textContent = value;
+        if (chargeBar) chargeBar.value = parseInt(values.percent, 10);
+        if (action) {
+          const confirmed = (values[action.output] === 'Ligada') === action.on;
+          show(confirmed ? 'Saída confirmada' : 'Saída não confirmada');
+          report(status.textContent);
+        } else {
+          show(charger && values.input === '—' ? 'Sem leitura' : 'Conectado');
+        }
+        timer = setTimeout(() => poll().catch(fail), 4200);
+      } finally {
+        busy = false;
+        refreshControls();
+      }
+    }
+
+    function fail(error) {
+      if (stopped) return;
+      stop();
+      show('Falha na leitura · reconecte');
+      report(error.message);
+      recover?.();
+    }
+
+    async function read() {
+      if (!crypto.subtle) throw new Error('O navegador não disponibilizou a criptografia da sessão.');
+      show('Iniciando sessão…');
+      sessionKey = await negotiate();
+      if (stopped) return;
+      report('Sessão Bluetooth confirmada');
+      show('Lendo telemetria…');
+      await poll();
+    }
+
+    controls.forEach(button => {
+      button.onclick = () => {
+        if (button.disabled) return;
+        const output = button.dataset.output;
+        poll({output, on: latest[output] !== 'Ligada'}).catch(fail);
+      };
+    });
+    return { feed, stop, read: () => read().catch(fail) };
+  }
+
+  window.CanopyAC70P = start;
+})();
+  </script>
+  <script>
+(() => {
+  'use strict';
+
+  const targetPresets = new Set([4, -4, -18]);
+  const preservedFields = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,18,21,22,23,24,25];
+  const checksum = bytes => bytes.reduce((sum, byte) => sum + byte, 0);
+  const signed = byte => byte < 128 ? byte : byte - 256;
+
+  function start(card, writer, report, recover) {
+    const status = card.querySelector('[role="status"]');
+    const dialog = card.querySelector('[data-temperature]');
+    const power = card.querySelector('[data-fridge-power]');
+    const powerState = card.querySelector('[data-fridge-state]');
+    const zones = Array.from(card.querySelectorAll('[data-zone]'));
+    const temperatures = Array.from(card.querySelectorAll('[data-temp]'));
+    const targets = Array.from(card.querySelectorAll('[data-target]'));
+    let buffer = [];
+    let pending;
+    let timer;
+    let latest;
+    let updatedAt = 0;
+    let busy = false;
+    let stopped = false;
+    let selectedZone;
+
+    function refreshControls() {
+      const ready = !stopped && !busy && latest && Date.now() - updatedAt < 12000;
+      power.disabled = !ready;
+      zones.forEach(button => { button.disabled = !ready || latest[9] !== 0; });
+    }
+
+    function stop() {
+      stopped = true;
+      clearTimeout(timer);
+      pending?.finish(new Error('Conexão encerrada.'));
+      if (dialog.open) dialog.close('cancel');
+      power.onclick = null;
+      dialog.onclose = null;
+      zones.forEach(button => { button.onclick = null; });
+      refreshControls();
+      power.setAttribute('aria-pressed', 'false');
+      [powerState, ...temperatures, ...targets].forEach(field => { field.textContent = '—'; });
+    }
+
+    function send(payload) {
+      if (stopped) throw new Error('Conexão encerrada.');
+      const frame = [254, 254, payload.length + 2, ...payload];
+      const sum = checksum(frame);
+      const bytes = Uint8Array.from([...frame, sum >> 8, sum & 255]);
+      return typeof writer.writeValueWithoutResponse === 'function'
+        ? writer.writeValueWithoutResponse(bytes) : writer.writeValue(bytes);
+    }
+
+    function feed(value) {
+      if (stopped) return;
+      buffer.push(...new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+      while (buffer.length >= 3) {
+        if (buffer[0] !== 254 || buffer[1] !== 254 || buffer[2] < 3 || buffer[2] > 100) {
+          buffer.shift();
+          continue;
+        }
+        const length = buffer[2] + 3;
+        if (buffer.length < length) return;
+        const packet = buffer.splice(0, length);
+        const sum = checksum(packet.slice(0, -2));
+        const expected = (packet[length - 2] << 8) | packet[length - 1];
+        if (length === 36 && packet[3] === 1 && packet[5] <= 1 && packet[13] <= 1 &&
+            (expected === sum || expected === 2 * sum)) {
+          pending?.finish(null, packet.slice(4, -2));
+        }
+      }
+    }
+
+    async function query() {
+      let finish;
+      const reply = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => finish(new Error('Sem resposta válida da Dreiha.')), 5000);
+        finish = (error, data) => {
+          clearTimeout(timeout);
+          pending = undefined;
+          if (error) reject(error);
+          else resolve(data);
+        };
+        pending = {finish};
+      });
+      // Listen first, because a notification can arrive before the write resolves.
+      const writing = Promise.resolve().then(() => send([1])).catch(error => finish(error));
+      const [result] = await Promise.all([reply, writing]);
+      return result;
+    }
+
+    function render(state) {
+      latest = state;
+      updatedAt = Date.now();
+      const unit = state[9] ? '°F' : '°C';
+      const label = index => signed(state[index]) + ' ' + unit;
+      temperatures[0].textContent = label(14);
+      temperatures[1].textContent = label(26);
+      targets[0].textContent = label(4);
+      targets[1].textContent = label(18);
+      powerState.textContent = state[1] ? 'Ligada' : 'Desligada';
+      power.setAttribute('aria-pressed', String(Boolean(state[1])));
+    }
+
+    async function update(action) {
+      if (stopped || busy) return;
+      clearTimeout(timer);
+      busy = true;
+      refreshControls();
+      try {
+        let state = await query();
+        if (stopped) return;
+        let confirmed = true;
+        if (action) {
+          const {index, desired} = action;
+          if (index !== 1 && (state[9] !== 0 || !targetPresets.has(desired))) {
+            confirmed = false;
+          } else if (signed(state[index]) !== desired) {
+            const expected = state.slice();
+            expected[index] = desired & 255;
+            const payload = [2, ...expected.slice(0, 14), expected[18], 0, 0,
+              ...expected.slice(21, 26), 0, 0, 0];
+            await send(payload);
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            if (stopped) return;
+            state = await query();
+            confirmed = preservedFields.every(field => state[field] === expected[field]);
+          }
+        }
+        if (stopped) return;
+        render(state);
+        status.textContent = !action ? 'Conectada' : confirmed ? 'Ajuste confirmado' : 'Ajuste não confirmado';
+        if (action) report(status.textContent);
+        timer = setTimeout(() => update(), 4500);
+      } catch (error) {
+        if (!stopped) {
+          stop();
+          status.textContent = 'Falha na leitura · reconecte';
+          report('Dreiha · ' + error.message);
+          recover?.();
+        }
+      } finally {
+        busy = false;
+        refreshControls();
+      }
+    }
+
+    for (const [i, button] of zones.entries()) {
+      button.onclick = () => {
+        if (button.disabled) return;
+        clearTimeout(timer);
+        selectedZone = i;
+        dialog.querySelector('h2').textContent = 'Temperatura da zona ' + (i + 1);
+        dialog.returnValue = '';
+        dialog.showModal();
+      };
+    }
+
+    dialog.onclose = () => {
+      const desired = Number(dialog.returnValue);
+      if (stopped) return;
+      if (targetPresets.has(desired) && latest?.[9] === 0) {
+        update({index: selectedZone === 0 ? 4 : 18, desired});
+      } else {
+        update();
+      }
+    };
+
+    power.onclick = () => {
+      if (!power.disabled) update({index: 1, desired: latest[1] ? 0 : 1});
+    };
+
+    return {feed, stop, read: () => update()};
+  }
+
+  window.CanopyFridge = start;
+})();
+  </script>
+  <script>
+(() => {
+  'use strict';
+
+  const diagnostics = document.querySelector('[data-diagnostics]');
+  document.querySelector('[data-open-diagnostics]').onclick = () => diagnostics.showModal();
+  document.querySelector('[data-open-faults]').onclick = () => location.assign('Diagnostico.html');
+
+})();
+  </script>
+  <script>
+(() => {
+const car = document.querySelector('[data-device="obd"]');
+const bars = {};
+for (const [key,count] of Object.entries({boost:20,load:20,rpm:14,shaft:14})) {
+  const track = car.querySelector('[data-bar="'+key+'"]');
+  bars[key] = Array.from({length:count}, () => document.createElement('i'));
+  track.append(...bars[key]);
+}
+function fill(key,value,maximum) {
+  const count = Number.isFinite(value) ? Math.round(Math.max(0,value)/maximum*bars[key].length) : 0;
+  bars[key].forEach((segment,index) => segment.classList.toggle('lit',index<count));
+}
+const formatter = new Intl.NumberFormat('pt-BR');
+const number = (n, suffix) => Number.isFinite(n) ? formatter.format(Math.round(n)) + suffix : '—';
+function render(v={}) {
+  fill("boost",v.boost,2);
+  fill("load",v.load,100);
+  const values = {
+    boost:Number.isFinite(v.boost)?v.boost.toFixed(2).replace('.',','):'—',
+    rpm:number(v.slipMotorRpm,' rpm'),shaft:number(v.shaft,' rpm'),gear:v.gear??'—',
+    rpmSource:v.slipSource==='TCM'?'TCM':v.slipSource==='ECM'?'ECU reserva':'—',
+    slip:number(v.slipRpm,' rpm'),temp:number(v.temp,' °C'),tempPipe:number(v.tempPipe,' °C'),
+    lockup:v.lockup===1?'ON':v.lockup===0?'OFF':'—',
+    lockDuty:Number.isFinite(v.lockDuty)?v.lockDuty.toFixed(1).replace('.',',')+'%':'—',
+    fuel:number(v.fuel,'%'),
+    iat:number(v.iat,' °C'),coolant:number(v.coolant,' °C'),rail:number(v.rail,' bar'),
+    load:number(v.load,'%'),
+  };
+  for (const [id,value] of Object.entries(values)) car.querySelector('[data-car="'+id+'"]').textContent = value;
+  car.querySelector('[data-car="lockup"]').dataset.active=v.lockup===1?'true':v.lockup===0?'false':'';
+  car.querySelector('[data-car="rpmSource"]').dataset.fallback=v.slipSource==='ECM'?'true':'false';
+  const maximum = Math.max(3000,Math.ceil(Math.max(v.slipMotorRpm||0,v.shaft||0)/500)*500);
+  fill('rpm',v.slipMotorRpm,maximum);
+  fill('shaft',v.shaft,maximum);
+}
+window.SavanaEngine={
+  start:()=>render(),
+  update:render,
+  stop:()=>render(),
+  reset() {
+    render();
+  },
+};
+render();
+})();
+</script>
+<script>
+
+(() => {
+  'use strict';
+
+  const uuid = short => '0000' + short + '-0000-1000-8000-00805f9b34fb';
+  const bluetti = { service: uuid('ff00'), notifyId: uuid('ff01'), writeId: uuid('ff02') };
+  const bluetooth = navigator.bluetooth;
+  const supported = typeof bluetooth?.requestDevice === 'function';
+  const activeDevices = new Set();
+  const cards = [];
+  let connecting = false;
+  const attemptLimit = 20000;
+  const staleLimit = 35000;
+
+  function timeoutError(label) {
+    const error = new Error(label + ' excedeu o tempo limite.');
+    error.name = 'TimeoutError';
+    return error;
+  }
+
+  function bounded(operation, milliseconds, label, cancellation) {
+    let timer;
+    const timeLimit = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(timeoutError(label)), Math.max(1, milliseconds));
+    });
+    return Promise.race([Promise.resolve(operation), timeLimit, ...(cancellation ? [cancellation] : [])])
+      .finally(() => clearTimeout(timer));
+  }
+
+  function report(log, message) {
+    const line = document.createElement('li');
+    line.textContent = message;
+    log.append(line);
+    while (log.children.length > 35) log.firstElementChild.remove();
+    return line;
+  }
+
+  function setConnecting(value) {
+    connecting = value;
+    cards.forEach(card => card.updateButton());
+  }
+
+  function setupDevice(key, {name, prefixes, namePattern, service, notifyId, writeId, createSession}) {
+    const card = document.querySelector('[data-device="' + key + '"]');
+    const status = card.querySelector('[role="status"]');
+    const scan = card.querySelector('[data-scan]');
+    const disconnect = card.querySelector('[data-disconnect]');
+    const log = document.querySelector('[data-log="' + key + '"] ul');
+    const storageKey = 'troller.bluetooth.' + key;
+    const filters = [{services: [service]}, ...prefixes.map(namePrefix => ({namePrefix}))];
+    let remembered;
+    let device;
+    let notifications;
+    let telemetry;
+    let notificationCount;
+    let notificationLine;
+    let retry;
+    let attempts = 0;
+    let established = false;
+    let lastGattError;
+    let advertisementUnavailable = false;
+    let connectedAt;
+    let lastNotificationAt = 0;
+    let currentAttempt;
+    let missingAuthorizationReported = false;
+    let capturePause = false;
+
+    function updateButton() {
+      scan.disabled = !supported || connecting || Boolean(device);
+    }
+
+    function onNotification(event) {
+      lastNotificationAt = Date.now();
+      telemetry?.feed(event.target.value);
+      notificationCount += 1;
+      if (!notificationLine) notificationLine = report(log, '');
+      notificationLine.textContent = 'Notificações recebidas: ' + notificationCount;
+    }
+
+    function releaseDevice() {
+      established = false;
+      telemetry?.stop();
+      telemetry = undefined;
+      notifications?.removeEventListener('characteristicvaluechanged', onNotification);
+      notifications = undefined;
+      if (device) {
+        device.removeEventListener('gattserverdisconnected', onDisconnected);
+        activeDevices.delete(device.id);
+        // Cancel a pending GATT connection as well as an established one.
+        try { device.gatt?.disconnect(); } catch {}
+        device = undefined;
+      }
+      disconnect.hidden = true;
+      scan.hidden = false;
+      updateButton();
+    }
+
+    function remember(selected) {
+      remembered = selected;
+      try {
+        if (selected) localStorage.setItem(storageKey, JSON.stringify({id: selected.id, name: selected.name || ''}));
+        else localStorage.removeItem(storageKey);
+      } catch {
+        // Reconnection in this tab still works if storage is unavailable.
+      }
+    }
+
+    function scheduleReconnect(delay) {
+      clearTimeout(retry);
+      retry = undefined;
+      if (!remembered || document.hidden || capturePause) return;
+      retry = setTimeout(() => {
+        retry = undefined;
+        if (device || !remembered || capturePause) return;
+        if (document.hidden) return;
+        if (connecting) {
+          scheduleReconnect(1800);
+          return;
+        }
+        attempts = Math.min(attempts + 1, 1000);
+        connect(remembered);
+      }, delay);
+    }
+
+    function retryDelay() {
+      return Math.min(15000, 2000 * 2 ** Math.max(0, Math.min(attempts - 1, 3)));
+    }
+
+    function onDisconnected() {
+      const reconnect = established;
+      if (!reconnect && currentAttempt) {
+        currentAttempt.cancel(new Error('O aparelho se desconectou durante a conexão.'));
+        return;
+      }
+      if (reconnect && Date.now() - connectedAt > 30000) attempts = 0;
+      releaseDevice();
+      status.textContent = reconnect ? 'Reconectando…' : 'Conexão interrompida';
+      report(log, 'Conexão interrompida pelo aparelho ou navegador.');
+      if (reconnect) scheduleReconnect(retryDelay());
+    }
+
+    function resume(force = false) {
+      if (document.hidden || capturePause) return;
+      const now = Date.now();
+      if (currentAttempt) {
+        if (currentAttempt.deadline && now >= currentAttempt.deadline) {
+          currentAttempt.cancel(timeoutError('Reconexão Bluetooth'));
+        }
+        return;
+      }
+      if (established && device && (!device.gatt?.connected || now - lastNotificationAt > staleLimit)) {
+        report(log, 'Sessão Bluetooth sem resposta; reiniciando apenas este aparelho.');
+        lastGattError = 'Sessão sem resposta';
+        releaseDevice();
+        status.textContent = 'Reconectando…';
+        attempts = 0;
+        scheduleReconnect(200);
+      } else if (remembered && !device && (force || retry === undefined)) {
+        scheduleReconnect(200);
+      }
+    }
+
+    async function refreshDevice(previous) {
+      if (typeof bluetooth.getDevices !== 'function') return previous;
+      try {
+        const allowed = await bounded(bluetooth.getDevices(), 2500, "Autorizações Bluetooth");
+        const sameId = allowed.find(item => item.id === previous.id);
+        if (sameId) return sameId;
+        const sameName = previous.name ? allowed.filter(item => item.name === previous.name) : [];
+        return sameName.length === 1 ? sameName[0] : previous;
+      } catch {
+        return previous;
+      }
+    }
+
+    async function waitForAdvertisement(selected) {
+      if (advertisementUnavailable) return;
+      if (typeof selected.watchAdvertisements !== 'function') {
+        advertisementUnavailable = true;
+        report(log, 'Bluefy não expõe a busca automática pelo sinal Bluetooth. Tentando GATT direto.');
+        return;
+      }
+      const controller = new AbortController();
+      let detected = false;
+      let heard;
+      const advertisement = new Promise(resolve => { heard = resolve; });
+      const onAdvertisement = () => { detected = true; heard(); };
+      selected.addEventListener('advertisementreceived', onAdvertisement);
+      const timer = setTimeout(heard, 3800);
+      try {
+        const watching = Promise.resolve().then(() => selected.watchAdvertisements({signal: controller.signal}));
+        await Promise.race([advertisement, watching.then(() => advertisement)]);
+        if (detected) report(log, 'Sinal de ' + name + ' detectado antes de reconectar.');
+      } catch (error) {
+        if (error?.name === 'NotSupportedError' || error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
+          advertisementUnavailable = true;
+          report(log, 'Bluefy recusou a busca automática pelo sinal (' + error.name + '). Tentando GATT direto.');
+        }
+      } finally {
+        clearTimeout(timer);
+        selected.removeEventListener('advertisementreceived', onAdvertisement);
+        controller.abort();
+      }
+    }
+
+    async function connect(previous) {
+      if (!supported || connecting || device || capturePause) return;
+      clearTimeout(retry);
+      retry = undefined;
+      setConnecting(true);
+      let cancel;
+      const cancellation = new Promise((_, reject) => { cancel = reject; });
+      // A cancel may arrive between awaited phases; the promise stays handled.
+      cancellation.catch(() => {});
+      const attempt = {deadline: previous ? Date.now() + attemptLimit : 0, cancel};
+      currentAttempt = attempt;
+      let failed = false;
+      function stage(operation, label, maximum = 6000) {
+        const remaining = attempt.deadline - Date.now();
+        if (remaining <= 0) return Promise.reject(timeoutError(label));
+        return bounded(Promise.resolve().then(operation), Math.min(remaining, maximum), label, cancellation);
+      }
+      notificationCount = 0;
+      notificationLine = undefined;
+      let step = 'busca Bluetooth';
+      status.textContent = previous ? 'Reconectando…' : 'Buscando ' + name + '…';
+
+      try {
+        const selected = previous ? (lastGattError ? await stage(() => refreshDevice(previous), 'Recuperação do aparelho', 3000) : previous)
+          : await bounded(bluetooth.requestDevice({filters, optionalServices: [service]}), 60000, 'Seleção Bluetooth', cancellation);
+        if (!previous) attempt.deadline = Date.now() + attemptLimit;
+        step = 'seleção do aparelho';
+        if (activeDevices.has(selected.id)) {
+          throw new Error('Esse aparelho já está em uso em outro módulo.');
+        }
+        const advertisedName = selected.name?.trim();
+        const identifier = advertisedName === selected.id ||
+          /^(?:[0-9a-f]{12}|(?:[0-9a-f]{2}[:-]){5}[0-9a-f]{2}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/i.test(advertisedName ?? '');
+        if (advertisedName && !identifier && !namePattern.test(advertisedName)) {
+          throw new Error('Selecione ' + name + ' na lista do Bluefy.');
+        }
+
+        if (previous && lastGattError) await stage(() => waitForAdvertisement(selected), 'Busca de sinal', 4500);
+        device = selected;
+        activeDevices.add(selected.id);
+        report(log, 'Dispositivo selecionado para ' + name + ': ' + (advertisedName || 'sem nome anunciado'));
+        status.textContent = previous ? 'Reconectando…' : 'Conectando…';
+        step = 'conexão GATT';
+        selected.addEventListener('gattserverdisconnected', onDisconnected);
+        const server = await stage(() => {
+          const pendingConnection = Promise.resolve(selected.gatt.connect());
+          // Ignore late results of a timed-out native attempt. Never disconnect
+          // a device that is already owned by a newer attempt or another card.
+          pendingConnection.then(() => {
+            if (failed && !activeDevices.has(selected.id)) {
+              try { selected.gatt?.disconnect(); } catch {}
+            }
+          }, () => {});
+          return pendingConnection;
+        }, 'Conexão GATT', 12000);
+        if (device !== selected) throw new Error('O aparelho se desconectou.');
+        step = 'serviço Bluetooth';
+        const group = await stage(() => server.getPrimaryService(service), 'Serviço Bluetooth');
+        step = 'características Bluetooth';
+        const notify = await stage(() => group.getCharacteristic(notifyId), 'Característica de leitura');
+        const writer = await stage(() => group.getCharacteristic(writeId), 'Característica de escrita');
+        if (device !== selected) throw new Error('O aparelho se desconectou.');
+        const session = createSession(card, writer, message => report(log, message), () => {
+          if (telemetry !== session || !established) return;
+          if (Date.now() - connectedAt > 30000) attempts = 0;
+          releaseDevice();
+          status.textContent = 'Reconectando…';
+          scheduleReconnect(retryDelay());
+        });
+        telemetry = session;
+        step = 'notificações Bluetooth';
+        notifications = notify;
+        notify.addEventListener('characteristicvaluechanged', onNotification);
+        await stage(() => notify.startNotifications(), 'Notificações Bluetooth');
+
+        if (!server.connected || device !== selected) throw new Error('O aparelho se desconectou.');
+        established = true;
+        connectedAt = Date.now();
+        lastNotificationAt = connectedAt;
+        lastGattError = undefined;
+        remember(selected);
+        report(log, name + ' identificado pelo serviço Bluetooth. Notificações habilitadas.');
+        scan.hidden = true;
+        disconnect.hidden = false;
+        telemetry.read();
+      } catch (error) {
+        failed = true;
+        releaseDevice();
+        const detail = step + ' · ' + (error?.name || 'Erro') + ': ' + (error?.message || String(error));
+        if (step !== 'conexão GATT' || lastGattError !== detail) report(log, detail);
+        lastGattError = detail;
+        if (previous) {
+          status.textContent = error?.name === 'TimeoutError' ? 'Tempo esgotado · tentando novamente' : 'Aguardando aparelho…';
+          scheduleReconnect(retryDelay());
+        } else {
+          status.textContent = previous ? 'Toque em Conectar'
+            : step === 'busca Bluetooth' && error?.name === 'NotFoundError' ? 'Busca encerrada'
+            : step === 'seleção do aparelho' ? error.message : 'Falha · diagnóstico';
+        }
+      } finally {
+        currentAttempt = undefined;
+        setConnecting(false);
+      }
+    }
+
+    function needsAuthorization() {
+      try { return !device && !remembered && !currentAttempt && Boolean(localStorage.getItem(storageKey)); }
+      catch { return false; }
+    }
+
+    function restore(allowed) {
+      if (device || remembered || currentAttempt || capturePause) return;
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (!saved) return;
+        let identity;
+        try { identity = JSON.parse(saved); } catch { identity = {id: saved}; }
+        remembered = allowed.find(item => item.id === identity?.id);
+        if (!remembered && identity?.name) {
+          const sameName = allowed.filter(item => item.name === identity.name);
+          if (sameName.length === 1) [remembered] = sameName;
+        }
+        if (remembered) {
+          missingAuthorizationReported = false;
+          report(log, name + ' localizado nas autorizações salvas.');
+        } else if (!missingAuthorizationReported) {
+          missingAuthorizationReported = true;
+          report(log, 'O Bluefy ainda não devolveu a autorização de ' + name + '. Se necessário, selecione o aparelho novamente.');
+        }
+      } catch {
+        return;
+      }
+      if (remembered) scheduleReconnect(200);
+    }
+
+    scan.addEventListener('click', () => {
+      if (key === 'obd') window.SavanaEngine.reset();
+      attempts = 0;
+      lastGattError = undefined;
+      // If a saved connection failed, a new tap lets the user pick again.
+      connect();
+    });
+
+    disconnect.addEventListener('click', () => {
+      clearTimeout(retry);
+      remember(undefined);
+      releaseDevice();
+      if (key === 'obd') window.SavanaEngine.reset();
+      status.textContent = 'Desconectado';
+      report(log, 'Desconectado manualmente. A reconexão automática foi desativada para este aparelho.');
+    });
+
+    if (key === 'obd') {
+      // Release this OBD session before opening the separate passive capture.
+      // Keep the saved pairing for when the user returns to the dashboard.
+      window.SavanaPauseObdForCapture = () => {
+        if (currentAttempt || connecting) return false;
+        capturePause = true;
+        clearTimeout(retry); retry = undefined;
+        releaseDevice();
+        return true;
+      };
+      window.addEventListener('pageshow', event => {
+        if (event.persisted && capturePause) { capturePause = false; resume(true); }
+      });
+    }
+    status.textContent = supported ? 'Desconectado' : 'Bluetooth indisponível neste navegador';
+    cards.push({updateButton, restore, resume, needsAuthorization});
+    updateButton();
+  }
+
+  setupDevice('obd', {name: 'IOS-Vlink', prefixes: ['IOS-Vlink', 'IOS-VLINK', 'iOS-Vlink'], namePattern: /^IOS[- ]?VLINK$/i,
+    service: uuid('18f0'), notifyId: uuid('2af0'), writeId: uuid('2af1'), createSession: (...args) => window.SavanaOBD(...args)});
+  setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', prefixes: ['AC70P', 'BLUETTI', 'Bluetti'], namePattern: /AC70P/i,
+    createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover)});
+  setupDevice('charger', {...bluetti, name:'Charger 1', prefixes:['CHARGER','Charger','charger'], namePattern:/^CHARGER[ -]?1/i,
+    createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover, true)});
+  setupDevice('fridge', {name: 'Geladeira Dreiha', prefixes: ['A1-', 'A1 ', 'Dreiha', 'Dreika', 'Alpicool'], namePattern: /Dreiha|Dreika|^A1[- ]|Alpicool/i,
+    service: uuid('1234'), notifyId: uuid('1236'), writeId: uuid('1235'), createSession: window.CanopyFridge});
+
+  const connectionSettings = document.querySelector('[data-connection-settings]');
+  for (const [key,label] of Object.entries({obd:'OBD2',ac70p:'Bluetti AC70P',fridge:'Geladeira Dreiha',charger:'Charger 1'})) {
+    const connection = document.querySelector('[data-device="'+key+'"] .connection');
+    const row = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = label;
+    const controls = document.createElement('div');
+    controls.className = 'connection';
+    const sourceStatus = connection.querySelector('[role="status"]');
+    const status = document.createElement('p');
+    status.setAttribute('role','status');
+    const copyStatus = () => { status.textContent = sourceStatus.textContent; };
+    copyStatus();
+    new MutationObserver(copyStatus).observe(sourceStatus,{childList:true,subtree:true,characterData:true});
+    controls.append(status,...connection.querySelectorAll('button'));
+    row.append(title,controls);
+    connectionSettings.append(row);
+  }
+
+  const diagnostics = document.querySelector('#diagnostics');
+  let authorizationCheck = false;
+  let lastAuthorizationCheck = 0;
+  let lastHeartbeat = Date.now();
+  async function restorePermissions(force = false) {
+    if (!supported || typeof bluetooth.getDevices !== 'function' || document.hidden || authorizationCheck) return;
+    const now = Date.now();
+    if (!force && (!cards.some(card => card.needsAuthorization()) || now - lastAuthorizationCheck < 20000)) return;
+    if (force && now - lastAuthorizationCheck < 1000) return;
+    authorizationCheck = true;
+    lastAuthorizationCheck = now;
+    try {
+      const allowed = await bounded(Promise.resolve().then(() => bluetooth.getDevices()), 4000, 'Autorizações Bluetooth');
+      report(diagnostics, 'Autorizações Bluetooth recuperadas: ' + allowed.length);
+      cards.forEach(card => card.restore(allowed));
+    } catch {
+      report(diagnostics, 'Não foi possível recuperar as autorizações Bluetooth; nova tentativa automática.');
+    } finally {
+      authorizationCheck = false;
+    }
+  }
+
+  function resumeBluetooth() {
+    if (document.hidden) return;
+    lastHeartbeat = Date.now();
+    cards.forEach(card => card.resume(true));
+    restorePermissions(true);
+  }
+
+  document.addEventListener('visibilitychange', resumeBluetooth);
+  window.addEventListener('pageshow', resumeBluetooth);
+  window.addEventListener('focus', resumeBluetooth);
+  // iOS may suspend timers without a visibility event. Detect the gap as well.
+  setInterval(() => {
+    if (document.hidden) return;
+    const now = Date.now();
+    const resumed = now - lastHeartbeat > 20000;
+    lastHeartbeat = now;
+    cards.forEach(card => card.resume(resumed));
+    restorePermissions(resumed);
+  }, 5000);
+
+  document.querySelector('#startup').textContent = 'Bluetooth inicializado.';
+  report(diagnostics, 'Web Bluetooth: ' + (supported ? 'disponível' : 'indisponível'));
+  if (supported && typeof bluetooth.getDevices === 'function') resumeBluetooth();
+  else if (supported) {
+    report(diagnostics, 'Este navegador exige nova seleção ao reabrir. A reconexão automática funciona na aba aberta.');
+  }
+})();
+  </script>
+<script>
+(() => {
+  const encoder = new TextEncoder();
+  const decoder = new TextDecoder();
+  // The lower gears use one bit each. Continue that pattern for 4th–6th.
+  const gear = {
+    0x01:'P/N', 0x02:'R', 0x04:'1ª', 0x08:'2ª', 0x10:'3ª',
+    0x20:'4ª', 0x40:'5ª', 0x80:'6ª',
+  };
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+  const recordButton = document.querySelector('[data-record-obd]');
+  const exportButton = document.querySelector('[data-export-obd]');
+  const recordStatus = document.querySelector('[data-obd-record-status]');
+  const jsonPanel = document.querySelector('[data-obd-json]');
+  const downloadLink = document.querySelector('[data-download-obd]');
+  const jsonOutput = jsonPanel.querySelector('textarea');
+  const historyPanel = document.querySelector('[data-obd-history]');
+  const historySelect = historyPanel.querySelector('select');
+  const recordCount = document.querySelector('[data-obd-record-count]');
+  let activeRecording;
+  let lastRecording;
+  let recordingDb;
+  let storageError = false;
+  let sequence = 0;
+  let movingSamples = 0;
+
+  function updateRecordCount(total,moving) {
+    recordCount.hidden = false;
+    recordCount.textContent = `${total} amostras · ${moving} em movimento`;
+  }
+
+  function showRecording(message) {
+    exportButton.hidden = false;
+    jsonPanel.hidden = false;
+    recordStatus.textContent = message;
+    updateRecordCount(lastRecording.samples.length,lastRecording.samples.filter(a => a.speedKmh > 0).length);
+    if (storageError) recordStatus.textContent += ' Salvamento local indisponível. Exporte antes de fechar.';
+    if (jsonPanel.open) showJson();
+  }
+
+  function flagStorageError() {
+    storageError = true;
+    recordStatus.textContent = 'Falha no salvamento local. Exporte antes de fechar a página.';
+  }
+
+  function saveEntry(key, entry) {
+    if (!recordingDb || storageError) return;
+    try {
+      const transaction = recordingDb.transaction('entries','readwrite');
+      transaction.onabort = flagStorageError;
+      transaction.objectStore('entries').put(entry,key);
+    } catch {
+      flagStorageError();
+    }
+  }
+
+  function appendEntry(recording, type, value) {
+    recording[type].push(value);
+    saveEntry([recording.startedAt,++sequence],{type,value});
+    if (type === 'samples') {
+      if (value.speedKmh > 0) movingSamples++;
+      updateRecordCount(recording.samples.length,movingSamples);
+    }
+  }
+
+  function addHistoryOption(startedAt, restoring = false) {
+    const option = document.createElement('option');
+    option.value = startedAt;
+    option.textContent = new Date(startedAt).toLocaleString('pt-BR');
+    if (restoring) historySelect.append(option);
+    else historySelect.prepend(option);
+    historyPanel.hidden = false;
+  }
+
+  function clearDownload() {
+    if (!downloadLink.hidden) URL.revokeObjectURL(downloadLink.href);
+    downloadLink.hidden = true;
+    downloadLink.removeAttribute('href');
+  }
+
+  function loadRecording(entries, startedAt) {
+    const range = IDBKeyRange.bound([startedAt,0],[startedAt,Number.MAX_SAFE_INTEGER]);
+    const request = entries.getAll(range);
+    request.onsuccess = () => {
+      if (activeRecording || historySelect.value !== startedAt || !request.result.length) return;
+      const [metadata,...events] = request.result;
+      lastRecording = {...metadata,samples:[],responses:[]};
+      for (const {type,value} of events) lastRecording[type].push(value);
+      clearDownload();
+      showRecording(lastRecording.endedAt ? 'Gravação salva neste aparelho.' : 'Gravação interrompida recuperada.');
+    };
+  }
+
+  function restoreRecording() {
+    try {
+      const request = indexedDB.open('savana-obd-recordings',1);
+      request.onupgradeneeded = () => request.result.createObjectStore('entries');
+      request.onblocked = request.onerror = () => {
+        flagStorageError();
+        recordButton.disabled = false;
+      };
+      request.onsuccess = () => {
+        recordingDb = request.result;
+        const transaction = recordingDb.transaction('entries');
+        transaction.oncomplete = transaction.onabort = event => {
+          if (event.type === 'abort') flagStorageError();
+          recordButton.disabled = false;
+        };
+        const entries = transaction.objectStore('entries');
+        const keys = entries.openKeyCursor(null,'prev');
+        let newest;
+        keys.onsuccess = () => {
+          const cursor = keys.result;
+          if (!cursor) {
+            if (newest) {
+              historySelect.value = newest;
+              loadRecording(entries,newest);
+            }
+            return;
+          }
+          const [startedAt,index] = cursor.key;
+          if (index) {
+            cursor.continue([startedAt,0]);
+            return;
+          }
+          newest ??= startedAt;
+          addHistoryOption(startedAt,true);
+          cursor.continue();
+        };
+      };
+    } catch {
+      flagStorageError();
+      recordButton.disabled = false;
+    }
+  }
+  historySelect.onchange = () => {
+    exportButton.hidden = true;
+    jsonPanel.hidden = true;
+    recordCount.hidden = true;
+    loadRecording(recordingDb.transaction('entries').objectStore('entries'),historySelect.value);
+  };
+
+  function showJson() {
+    jsonOutput.value = JSON.stringify(lastRecording);
+  }
+  jsonPanel.ontoggle = () => { if (jsonPanel.open) showJson(); };
+  document.querySelector('[data-copy-obd]').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(jsonOutput.value);
+      recordStatus.textContent = 'Gravação copiada.';
+    } catch {
+      jsonOutput.focus();
+      jsonOutput.select();
+      recordStatus.textContent = 'Use Copiar no menu de seleção do iPhone.';
+    }
+  };
+
+  async function exportRecording() {
+    if (activeRecording || !lastRecording) return;
+    const name = `savana-obd-${lastRecording.startedAt.replace(/[:.]/g,'-')}.json`;
+    jsonPanel.open = true;
+    showJson();
+    recordStatus.textContent = 'Gravação pronta.';
+    const file = new File([jsonOutput.value],name,{type:'application/json'});
+    clearDownload();
+    downloadLink.href = URL.createObjectURL(file);
+    downloadLink.download = name;
+    downloadLink.hidden = false;
+    const share = {files:[file]};
+    if (navigator.share && (!navigator.canShare || navigator.canShare(share))) {
+      try {
+        await navigator.share(share);
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+    downloadLink.click();
+  }
+
+  function stopRecording() {
+    lastRecording = activeRecording;
+    activeRecording = undefined;
+    lastRecording.endedAt = new Date().toISOString();
+    const {version,startedAt,endedAt} = lastRecording;
+    saveEntry([startedAt,0],{version,startedAt,endedAt});
+    recordButton.textContent = 'Iniciar gravação';
+    exportButton.textContent = 'Exportar gravação';
+    clearDownload();
+    if (recordingDb && !storageError) {
+      addHistoryOption(startedAt);
+      historySelect.value = startedAt;
+    }
+    showRecording('Gravação encerrada.');
+  }
+
+  recordButton.onclick = () => {
+    if (activeRecording) {
+      stopRecording();
+      exportRecording();
+      exportButton.textContent = 'Exportar novamente';
+      return;
+    }
+    const startedAt = new Date().toISOString();
+    activeRecording = {version:1,startedAt,samples:[],responses:[]};
+    sequence = 0;
+    movingSamples = 0;
+    exportButton.hidden = true;
+    jsonPanel.hidden = true;
+    historyPanel.hidden = true;
+    clearDownload();
+    updateRecordCount(0,0);
+    saveEntry([startedAt,0],{version:1,startedAt});
+    recordButton.textContent = 'Parar e exportar';
+    if (!storageError) recordStatus.textContent = 'Gravando neste aparelho.';
+  };
+  function openCapture(target) {
+    if (activeRecording) {
+      recordStatus.textContent = 'Encerre e exporte a gravação atual antes da captura CAN.';
+      return;
+    }
+    if (!window.SavanaPauseObdForCapture?.()) {
+      recordStatus.textContent = 'Aguarde a conexão Bluetooth terminar antes da captura CAN.';
+      return;
+    }
+    location.assign(target);
+  }
+  document.querySelector('[data-capture-can]').onclick = () => openCapture('Instrumentos.html?v=2.23');
+  document.querySelector('[data-capture-full]').onclick = () => openCapture('Captura.html');
+  exportButton.onclick = exportRecording;
+  restoreRecording();
+
+  window.SavanaOBD = (card, writer, report, recover) => {
+    const status = card.querySelector('[role="status"]');
+    const reportedGearCodes = new Set();
+    let stopped = false;
+    let pending;
+    let header;
+    let probeRecording;
+    let standardProbes = [];
+    let extendedProbes = [];
+    function query(command, captureSetup = false) {
+      if (stopped) return Promise.reject(new Error('Sessão encerrada.'));
+      const recording = activeRecording;
+      const sentAt = Date.now();
+      return new Promise((resolve, reject) => {
+        const timer = setTimeout(() => finish(new Error('Adaptador sem resposta.')), 4500);
+        function finish(error, data) {
+          if (pending?.finish !== finish) return;
+          clearTimeout(timer);
+          pending = undefined;
+          if (/^ATSH/.test(command) && /\bOK\b/i.test(data ?? '')) header = command.slice(4);
+          if (recording && recording === activeRecording && (captureSetup || !command.startsWith('AT'))) {
+            appendEntry(recording,'responses',{sentAt,receivedAt:Date.now(),header,command,raw:data,error:error?.message});
+            if (recording.responses.length >= 12000) {
+              stopRecording();
+              recordStatus.textContent += ' Limite atingido. Toque em Exportar gravação.';
+            }
+          }
+          if (error) reject(error); else resolve(data);
+        }
+        pending = {buffer:'',finish};
+        const data = encoder.encode(command + '\r');
+        Promise.resolve().then(() => writer.properties?.writeWithoutResponse && !writer.properties.write && writer.writeValueWithoutResponse
+          ? writer.writeValueWithoutResponse(data)
+          : writer.writeValueWithResponse ? writer.writeValueWithResponse(data) : writer.writeValue(data)).catch(finish);
+      });
+    }
+    async function readProbe(recording, command) {
+      if (stopped || recording !== activeRecording) return false;
+      const response = (await query(command)).replace(/[^\S\r\n]/g,'').toUpperCase();
+      const service = command.startsWith('22') ? '62' : '61';
+      return new RegExp(`(?:^|[:\r\n])${service}${command.slice(2)}[0-9A-F]`).test(response);
+    }
+
+    async function readExtendedProbes(recording, commands) {
+      if (!commands.length || stopped || recording !== activeRecording) return [];
+      if (!/\bOK\b/i.test(await query('ATSP7',true))) return [];
+      try {
+        // The OBDb profile names ECU 0x18. Try ISO-TP normal fixed addressing.
+        for (const setup of ['ATSH18DA18F1','ATCRA18DAF118']) {
+          if (!/\bOK\b/i.test(await query(setup,true))) return [];
+        }
+        const supported = [];
+        for (const command of commands) {
+          if (await readProbe(recording,command)) supported.push(command);
+        }
+        return supported;
+      } finally {
+        if (!stopped) {
+          for (const setup of ['ATSP6','ATCRA','ATSH7E1']) {
+            if (!/\bOK\b/i.test(await query(setup,true))) {
+              throw new Error('O adaptador não retomou o protocolo normal.');
+            }
+          }
+        }
+      }
+    }
+
+    async function captureTransmissionProbes(recording) {
+      if (recording !== probeRecording) {
+        probeRecording = recording;
+        standardProbes = [];
+        extendedProbes = [];
+        const dids = ['22150E','22150F'];
+        for (const command of ['2103','2105',...dids]) {
+          if (await readProbe(recording,command)) standardProbes.push(command);
+        }
+        extendedProbes = await readExtendedProbes(recording,dids.filter(command => !standardProbes.includes(command)));
+        if (recording === activeRecording && !storageError) {
+          const detected = [...standardProbes,...extendedProbes];
+          recordStatus.textContent = detected.length
+            ? `Gravando neste aparelho. Respostas extras: ${detected.join(', ')}.`
+            : 'Gravando neste aparelho. A central ainda não enviou respostas extras.';
+        }
+        return;
+      }
+      for (const command of standardProbes) await readProbe(recording,command);
+      await readExtendedProbes(recording,extendedProbes);
+    }
+
+    async function read(pid, bytes=1) {
+      const response = await query('01'+pid);
+      const match = response.replace(/[^\S\r\n]/g,'').match(new RegExp('(?:^|[\r\n])41'+pid+'([0-9A-F]{'+(bytes*2)+'})(?:$|[\r\n])','i'));
+      return match ? parseInt(match[1],16) : undefined;
+    }
+    // MUT-III SE / 6AT_12882600.exdf: positive response 61 01, first two payload bytes, 0.5 RPM/bit.
+    function decodeTcmRpm(raw) {
+      const parts=[...raw.toUpperCase().matchAll(/(?:^|[\r\n])[0-9A-F]:\s*([0-9A-F ]+)/g)];
+      const joined=(parts.length?parts.map(m=>m[1]).join(''):raw.toUpperCase()).replace(/\s/g,'');
+      if(!/^6101(?:[0-9A-F]{2}){2,}$/.test(joined))return undefined;
+      const word=parseInt(joined.slice(4,8),16);
+      return word===0xFFFF?undefined:word/2;
+    }
+    // Pair current-cycle RPMs. Use the previous ECM reading path only as an explicitly labeled reserve.
+    function selectSlip(ecmRpm,rpmAt,tcmRpm,tcmRpmAt,shaft,boxAt) {
+      const nearby=(a,b)=>Number.isFinite(a)&&Number.isFinite(b)&&a<=b&&b-a<=500;
+      const tcmValid=Number.isFinite(tcmRpm)&&nearby(tcmRpmAt,boxAt);
+      const ecmValid=Number.isFinite(ecmRpm)&&nearby(rpmAt,boxAt);
+      const slipSource=tcmValid?'TCM':ecmValid?'ECM':undefined;
+      const slipMotorRpm=tcmValid?tcmRpm:ecmValid?ecmRpm:undefined;
+      const slipRpm=Number.isFinite(slipMotorRpm)&&Number.isFinite(shaft)?slipMotorRpm-shaft:undefined;
+      return {slipSource,slipMotorRpm,slipRpm};
+    }
+    function decodeBox(raw) {
+      const parts=[...raw.toUpperCase().matchAll(/(?:^|[\r\n])[0-9A-F]:\s*([0-9A-F ]+)/g)];
+      const joined=(parts.length?parts.map(match=>match[1]).join(''):raw).replace(/\s/g,'');
+      if (!/^6102(?:[A-F0-9]{2}){10,}$/.test(joined)) return {};
+      const field=(index,size=1)=>parseInt(joined.slice(4+index*2,4+(index+size)*2),16);
+      const gearCode = field(9);
+      const currentGear = gear[gearCode];
+      if ((!currentGear || gearCode >= 0x20) && !reportedGearCodes.has(gearCode)) {
+        reportedGearCodes.add(gearCode);
+        const hex = gearCode.toString(16).toUpperCase().padStart(2,'0');
+        report(`Câmbio: ${currentGear ?? 'marcha desconhecida'} (0x${hex}).`);
+      }
+      return {shaft:field(1,2)===0xFFFF?undefined:field(1,2)/2,outputShaft:field(3,2)===0xFFFF?undefined:field(3,2)/2,gear:currentGear,temp:field(6)===255?undefined:field(6)-50,tempPipe:field(5)===255?undefined:field(5)-50};
+    }
+    // 61 03: A=solenoid state (0 OFF, 1 ON), B=duty (100/255 per raw count).
+    function decodeLock(raw) {
+      const parts=[...raw.toUpperCase().matchAll(/(?:^|[\r\n])[0-9A-F]:\s*([0-9A-F ]+)/g)];
+      const joined=(parts.length?parts.map(m=>m[1]).join(''):raw).replace(/\s/g,'');
+      if(!/^6103(?:[0-9A-F]{2}){2,}$/.test(joined))return {};
+      const state=parseInt(joined.slice(4,6),16),duty=parseInt(joined.slice(6,8),16);
+      return {lockup:state===0||state===1?state:undefined,lockDuty:duty*100/255};
+    }
+    // The confirmed Savana 2.23 captures use a non-standard response address.
+    // Use the identical header/filter/flow-control sequence and restore normal OBD
+    // after each low-frequency read. Source: OBDb Mitsubishi-Triton, CC BY-SA 4.0.
+    async function readInstrument(tx,rx,cmd) {
+      async function setup(c){if(!/\bOK\b/i.test(await query(c)))throw new Error('Adaptador recusou '+c);}
+      try {
+        for(const c of ['ATH1','ATS1','ATSH'+tx,'ATCRA'+rx,'ATFCSH'+tx,'ATFCSD300000','ATFCSM1'])await setup(c);
+        const raw=(await query(cmd)).toUpperCase();
+        for(const l of raw.split(/[\r\n]+/)){
+          const line=l.replace(/\s/g,'');
+          if(!line.startsWith(rx))continue;
+          const hex=line.slice(rx.length),pci=parseInt(hex.slice(0,2),16);
+          if(pci>0&&pci<=7&&hex.slice(2,6)==='61'+cmd.slice(2)&&hex.length>=2+2*pci)
+            return (hex.slice(6,2+2*pci).match(/../g)||[]).map(x=>parseInt(x,16));
+        }
+        return [];
+      }finally{
+        if(!stopped)for(const c of ['ATFCSM0','ATCRA','ATS0','ATH0','ATSH7E0'])await setup(c);
+      }
+    }
+    async function poll() {
+      window.SavanaEngine.start();
+      status.textContent='Preparando adaptador…';
+      try {
+        await wait(1500);
+        for (const cmd of ['ATE0','ATL0','ATS0','ATH0','ATSP6','ATCRA','ATCAF1','ATCFC1','ATFCSM0','ATSH7E0']) {
+          if (!/\bOK\b/.test(await query(cmd))) throw new Error('O adaptador recusou a inicialização.');
+        }
+        status.textContent='Aguardando a central…';
+        const deadline=Date.now()+45000;
+        while (!stopped && (await read('0C',2)) == null) {
+          if (Date.now()>=deadline) throw new Error('A central não respondeu à consulta inicial.');
+          await wait(1200);
+        }
+        let iat,coolant,baro,rail,ambient,fuel,ambientAt=0,fuelAt=0,lastAmbientProbe=0,lastFuelProbe=0,sample=0,missing=0;
+        while (!stopped) {
+          const recording = activeRecording;
+          await query('ATSH7E0');
+          const map=await read('0B');
+          const load=await read('04');
+          const readExtra = sample++%5===0;
+          if (readExtra) {
+            baro=await read('33');
+            iat=await read('0F');
+            coolant=await read('05');
+            rail=await read('23',2);
+
+          }
+          let speed,pedal;
+          if (recording && recording === activeRecording) {
+            speed=await read('0D');
+            if (readExtra) pedal=await read('49');
+          }
+          // Preserve the engine ECU RPM for comparison; both slip RPMs come from the TCM when available.
+          const rpm=await read('0C',2);
+          const rpmAt=Date.now(),ecmRpm=rpm==null?undefined:rpm/4;
+          missing=rpm==null?missing+1:0;
+          if (missing>=5) throw new Error('A central deixou de responder.');
+          if (!/\bOK\b/i.test(await query('ATSH7E1'))) throw new Error('Adaptador recusou a central do câmbio.');
+          const tcmRpm=decodeTcmRpm(await query('2101'));
+          const tcmRpmAt=Date.now();
+          const box=decodeBox(await query('2102'));
+          const boxAt=Date.now();
+          if (stopped) break;
+          const lock=decodeLock(await query('2103'));
+          const lockAt=Date.now();
+          if (stopped) break;
+          const slip=selectSlip(ecmRpm,rpmAt,tcmRpm,tcmRpmAt,box.shaft,boxAt);
+          const values={...box,...lock,...slip,tcmRpm,fuel:Date.now()-fuelAt<90000?fuel:undefined,rpm:ecmRpm,
+            boost:map==null||baro==null?undefined:(map-baro)/100,
+            iat:iat==null?undefined:iat-40,coolant:coolant==null?undefined:coolant-40,
+            rail:rail==null?undefined:rail/10,
+            load:load==null?undefined:load*100/255};
+          window.SavanaEngine.update(values);
+          window.SavanaExpedition?.sensors(values.coolant,ambient,values.load,fuel,ambientAt,fuelAt,values.tempPipe,values.temp,boxAt);
+          if (recording && recording === activeRecording) {
+            appendEntry(recording,'samples',{...values,ambient,rpmAt,tcmRpmAt,boxAt,lockAt,speedKmh:speed,
+              pedalPct:pedal==null?undefined:pedal*100/255});
+            if (readExtra || recording !== probeRecording) await captureTransmissionProbes(recording);
+          }
+          // Prioritize synchronized RPM/shaft readings; query dashboard and HVAC at low rate.
+          if(Date.now()-lastFuelProbe>=30000){
+            lastFuelProbe=Date.now();
+            const p=await readInstrument('6A0','514','21A3');
+            if(p.length>=3&&p[2]>=16&&p[2]<=127){fuel=Math.min(100,p[2]-16);fuelAt=Date.now();}
+            else {fuel=undefined;fuelAt=0;}
+          }else if(Date.now()-lastAmbientProbe>=30000){
+            lastAmbientProbe=Date.now();
+            const p=await readInstrument('688','511','2111');
+            if(p.length&&p[0]!==0&&p[0]!==255){ambient=p[0]/2-40;ambientAt=Date.now();}
+            else {ambient=undefined;ambientAt=0;}
+            document.querySelector('[data-ambient-status]').textContent=ambient==null?'Temperatura externa: sem resposta válida no módulo 688.':'Temperatura externa: '+ambient+' °C · 688 / 2111';
+          }
+          status.textContent=rpm==null?'Aguardando a central…':'OBD2 conectado';
+          await wait(450);
+        }
+      } catch(error) {
+        if (!stopped) {report(error.message);recover();}
+      }
+    }
+    return {read:poll,feed(data) {
+      if (!pending) return;
+      pending.buffer+=decoder.decode(data);
+      const end=pending.buffer.indexOf('>');
+      if (end>=0) pending.finish(null,pending.buffer.slice(0,end));
+    },stop() {
+      stopped=true;pending?.finish(new Error('Sessão encerrada.'));window.SavanaEngine.stop();
+    }};
+  };
+})();
+</script><script src="expedition.js?v=2.29"></script><script src="starlink.js?v=2.29"></script><script src="offline.js?v=2.29"></script></body>
+</html>
