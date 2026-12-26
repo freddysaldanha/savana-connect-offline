@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.29</title>
+  <title>Savana Connect 2.30</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -550,7 +550,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.29</span></span></h1></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.30</span></span></h1></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -1320,7 +1320,7 @@ render();
     cards.forEach(card => card.updateButton());
   }
 
-  function setupDevice(key, {name, prefixes, namePattern, service, notifyId, writeId, createSession}) {
+  function setupDevice(key, {name, prefixes, namePattern, service, notifyId, writeId, createSession, scanAll = false}) {
     const card = document.querySelector('[data-device="' + key + '"]');
     const status = card.querySelector('[role="status"]');
     const scan = card.querySelector('[data-scan]');
@@ -1328,6 +1328,12 @@ render();
     const log = document.querySelector('[data-log="' + key + '"] ul');
     const storageKey = 'troller.bluetooth.' + key;
     const filters = [{services: [service]}, ...prefixes.map(namePrefix => ({namePrefix}))];
+    // Some Bluefy/iOS combinations do not expose service UUIDs or full names
+    // in BLE advertisements. For these two devices, allow the full picker,
+    // then retain the existing name, GATT service and session validation.
+    const requestOptions = scanAll
+      ? {acceptAllDevices: true, optionalServices: [service]}
+      : {filters, optionalServices: [service]};
     let remembered;
     let device;
     let notifications;
@@ -1504,10 +1510,11 @@ render();
       notificationLine = undefined;
       let step = 'busca Bluetooth';
       status.textContent = previous ? 'Reconectando…' : 'Buscando ' + name + '…';
+      if (!previous && scanAll) report(log, 'Busca ampliada: selecione ' + name + ' na lista de todos os dispositivos próximos.');
 
       try {
         const selected = previous ? (lastGattError ? await stage(() => refreshDevice(previous), 'Recuperação do aparelho', 3000) : previous)
-          : await bounded(bluetooth.requestDevice({filters, optionalServices: [service]}), 60000, 'Seleção Bluetooth', cancellation);
+          : await bounded(bluetooth.requestDevice(requestOptions), 60000, 'Seleção Bluetooth', cancellation);
         if (!previous) attempt.deadline = Date.now() + attemptLimit;
         step = 'seleção do aparelho';
         if (activeDevices.has(selected.id)) {
@@ -1656,11 +1663,11 @@ render();
 
   setupDevice('obd', {name: 'IOS-Vlink', prefixes: ['IOS-Vlink', 'IOS-VLINK', 'iOS-Vlink'], namePattern: /^IOS[- ]?VLINK$/i,
     service: uuid('18f0'), notifyId: uuid('2af0'), writeId: uuid('2af1'), createSession: (...args) => window.SavanaOBD(...args)});
-  setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', prefixes: ['AC70P', 'BLUETTI', 'Bluetti'], namePattern: /AC70P/i,
+  setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', scanAll: true, prefixes: ['AC70P', 'BLUETTI', 'Bluetti'], namePattern: /AC70P/i,
     createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover)});
   setupDevice('charger', {...bluetti, name:'Charger 1', prefixes:['CHARGER','Charger','charger'], namePattern:/^CHARGER[ -]?1/i,
     createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover, true)});
-  setupDevice('fridge', {name: 'Geladeira Dreiha', prefixes: ['A1-', 'A1 ', 'Dreiha', 'Dreika', 'Alpicool'], namePattern: /Dreiha|Dreika|^A1[- ]|Alpicool/i,
+  setupDevice('fridge', {name: 'Geladeira Dreiha', scanAll: true, prefixes: ['A1-', 'A1 ', 'Dreiha', 'Dreika', 'Alpicool'], namePattern: /Dreiha|Dreika|^A1[- ]|Alpicool/i,
     service: uuid('1234'), notifyId: uuid('1236'), writeId: uuid('1235'), createSession: window.CanopyFridge});
 
   const connectionSettings = document.querySelector('[data-connection-settings]');

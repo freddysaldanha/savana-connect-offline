@@ -1,7 +1,7 @@
 'use strict';
 // Change RELEASE and the versioned asset URLs for each future deployment.
 // Cache the complete static shell before replacing the previously working version.
-const RELEASE = '2.29';
+const RELEASE = '2.30';
 const PREFIX = 'savana-connect-shell-';
 const CACHE = PREFIX + RELEASE;
 const BASE = new URL(self.registration.scope);
