@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.33</title>
+  <title>Savana Connect 2.34</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -447,9 +447,10 @@ body .panel .console-strip .engine,body .panel .console-strip .vehicle-devices{d
 .segment-strip i.lit:nth-child(n+16){background:#dbf6a4}
 .gear-line{display:flex;align-items:baseline;justify-content:center;gap:.3rem;color:#adc3b5;font-size:.68rem;margin-bottom:.4rem;white-space:nowrap}
 .gear-line strong{font-size:clamp(1.7rem,3.4vw,2.7rem);line-height:1;color:#edf7e9}
-.shift-body{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr) auto;column-gap:clamp(.38rem,1.15vw,1.05rem);row-gap:.32rem;align-items:stretch;width:100%;margin-top:.25rem}.shift-body>.gear-line{grid-column:1;grid-row:1;margin:0}.shift-body>.shift-values{grid-column:2;grid-row:2;padding:0;align-content:space-between;min-height:clamp(9rem,35vh,16rem)}
+.shift-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,48%);grid-template-rows:auto minmax(0,1fr) auto;column-gap:clamp(.38rem,1.15vw,1.05rem);row-gap:.32rem;align-items:stretch;width:100%;margin-top:.25rem}.shift-body>.gear-line{grid-column:1;grid-row:1;margin:0}.shift-body>.shift-values{grid-column:2;grid-row:2;padding:0;align-content:space-between;min-height:clamp(9rem,35vh,16rem)}
 .shaft-bars,.shaft-labels{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem;text-align:center;min-width:0}.shaft-bars{grid-column:1;grid-row:2;align-items:stretch}.shaft-labels{grid-column:1;grid-row:3}
 .shaft-labels span,.shaft-labels small{display:block;font-size:.67rem;white-space:nowrap}
+.shaft-labels [data-car="rpm"],.shaft-labels [data-car="shaft"]{font-size:clamp(.55rem,1.45vw,.67rem);font-variant-numeric:tabular-nums}
 .shaft-track{display:flex;flex-direction:column-reverse;gap:3px;min-height:0;margin:0}
 .shaft-track[data-bar="shaft"] i.lit{background:#92ddba}
 .readout,.shift-values{display:grid;gap:.42rem;color:#afc1b2;font-size:.72rem}
@@ -457,7 +458,8 @@ body .panel .console-strip .engine,body .panel .console-strip .vehicle-devices{d
 .rail-reading{grid-column:1/-1}
 .fuel-reading{grid-column:1/-1;color:#afc1b2;border-top:1px solid #354a39;padding-top:.4rem}.fuel-reading b{color:var(--accent);font-size:clamp(1.15rem,2.5vw,1.6rem)}
 .readout b,.shift-values b{display:block;color:#f2f5ed;font-size:clamp(.76rem,1.8vw,1.07rem);white-space:nowrap}
-.shift-values [data-car="slip"]{font-size:clamp(1rem,2.4vw,1.55rem);color:#e3f5c7}
+.shift-values [data-car="slip"]{font-size:clamp(.8rem,1.9vw,1.4rem);color:#e3f5c7;font-variant-numeric:tabular-nums;white-space:nowrap}
+.shift-values,.shift-values>*{min-width:0}.shift-values{grid-template-columns:minmax(0,1fr)}
 .lock-reading{display:grid;grid-template-columns:1fr;gap:.12rem}.lock-reading b[data-active="true"]{color:#92ddba}.lock-reading b[data-active="false"]{color:#afc1b2}.lock-duty{font-size:.68rem;color:#afc1b2}.lock-duty b{display:block;font-variant-numeric:tabular-nums}.shaft-labels [data-car="rpmSource"]{font-size:.59rem;color:#adc3b5}.shaft-labels [data-car="rpmSource"][data-fallback="true"]{color:#ffc77a}
 body .panel .console-strip .vehicle-devices{border-left:1px solid #405344;display:grid;grid-template-columns:1fr;grid-template-rows:repeat(4,auto);align-content:stretch}
 body .panel .console-strip .vehicle-devices .card{grid-column:1;margin:0;padding:.45rem .75rem;background:transparent;border:0;border-radius:0;min-width:0;box-shadow:none;align-self:stretch}
@@ -566,7 +568,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.33</span></span></h1></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.34</span></span></h1></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -2332,3 +2334,4 @@ render();
 })();
 </script><script src="expedition.js?v=2.29"></script><script src="starlink.js?v=2.29"></script><script src="offline.js?v=2.29"></script></body>
 </html>
+
