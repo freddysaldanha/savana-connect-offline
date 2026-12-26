@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.31</title>
+  <title>Savana Connect 2.32</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -546,11 +546,27 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
   .battery .battery-side { grid-column: auto; grid-template-columns: minmax(0,1fr); gap: .2rem; }
 }
 </style>
-<style>.expedition-sharing{margin:.75rem 0;padding:.65rem;border:1px solid #435c48;border-radius:12px}.expedition-sharing h3{font-size:1rem;margin:0 0 .3rem}.expedition-sharing p{font-size:.75rem;color:#b5c3b7;margin:.3rem 0}.expedition-switch{display:flex;align-items:center;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid #344839;font-size:.9rem}.expedition-switch label{width:48px;height:28px;position:relative;display:block;flex-shrink:0}.expedition-switch input{width:100%;height:100%;opacity:0;position:absolute;z-index:1;cursor:pointer;margin:0}.expedition-switch i{display:block;background:#68746e;border-radius:30px;width:48px;height:28px;transition:.2s}.expedition-switch i:after{content:"";display:block;background:#fff;width:22px;height:22px;position:absolute;left:3px;top:3px;border-radius:50%;box-shadow:0 1px 4px #0004;transition:.2s}.expedition-switch input:checked+i{background:#34c759}.expedition-switch input:checked+i:after{transform:translateX(20px)}.expedition-switch input:focus-visible+i{outline:2px solid #fff}.exp-pair{display:flex;gap:.35rem;margin-top:.6rem}.exp-pair input{min-width:0;flex:1;background:#17271c;color:white;border:1px solid #435c48;border-radius:6px;padding:.45rem}.expedition-sharing [hidden]{display:none!important}</style></head>
+<style>.expedition-sharing{margin:.75rem 0;padding:.65rem;border:1px solid #435c48;border-radius:12px}.expedition-sharing h3{font-size:1rem;margin:0 0 .3rem}.expedition-sharing p{font-size:.75rem;color:#b5c3b7;margin:.3rem 0}.expedition-switch{display:flex;align-items:center;justify-content:space-between;padding:.45rem 0;border-bottom:1px solid #344839;font-size:.9rem}.expedition-switch label{width:48px;height:28px;position:relative;display:block;flex-shrink:0}.expedition-switch input{width:100%;height:100%;opacity:0;position:absolute;z-index:1;cursor:pointer;margin:0}.expedition-switch i{display:block;background:#68746e;border-radius:30px;width:48px;height:28px;transition:.2s}.expedition-switch i:after{content:"";display:block;background:#fff;width:22px;height:22px;position:absolute;left:3px;top:3px;border-radius:50%;box-shadow:0 1px 4px #0004;transition:.2s}.expedition-switch input:checked+i{background:#34c759}.expedition-switch input:checked+i:after{transform:translateX(20px)}.expedition-switch input:focus-visible+i{outline:2px solid #fff}.exp-pair{display:flex;gap:.35rem;margin-top:.6rem}.exp-pair input{min-width:0;flex:1;background:#17271c;color:white;border:1px solid #435c48;border-radius:6px;padding:.45rem}.expedition-sharing [hidden]{display:none!important}</style><style>
+/* Fit inside the actual visible Bluefy viewport, without needing fullscreen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  main.panel { min-height: 0; padding: .25rem max(.45rem, env(safe-area-inset-right)) .25rem max(.45rem, env(safe-area-inset-left)); gap: .25rem; }
+  body .panel .top { gap: .35rem; }
+  .panel .top button { min-height: 32px; padding-block: .2rem; }
+  .drive-side { padding-block: .25rem; }
+  .turbo-meter { margin-block: .25rem .45rem; }
+  .load-meter { margin-block: -.1rem .35rem; }
+  .shift-body>.shift-values { min-height: clamp(5.5rem, 30vh, 12rem); }
+  body .panel .console-strip .vehicle-devices .card { padding-block: .2rem; }
+  .battery-grid, .fridge-grid { margin-top: .15rem; gap: .22rem .4rem; }
+  .battery .battery-side { gap: .18rem; }
+  body.fit-visible-panel { overflow-x: hidden; }
+  body.fit-visible-panel main.panel { position: absolute; top: 0; left: 0; transform-origin: top left; }
+}
+</style></head>
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.31</span></span></h1></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.32</span></span></h1></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -642,7 +658,43 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       </section>
     </div>
     </div>
-  </main>
+  </main><script>
+(() => {
+  const panel=document.querySelector('main.panel');
+  const compact=window.matchMedia('(orientation: landscape) and (max-height: 520px)');
+  let frame=0;
+  function fit() {
+    frame=0;
+    if (document.querySelector('dialog[open]')) return;
+    if (!compact.matches || (window.visualViewport && window.visualViewport.scale>1.02)) {
+      document.body.classList.remove('fit-visible-panel');
+      panel.style.removeProperty('width');
+      panel.style.removeProperty('transform');
+      return;
+    }
+    const w=document.documentElement.clientWidth;
+    const h=Math.floor(Math.min(window.innerHeight,window.visualViewport ? window.visualViewport.height : window.innerHeight))-3;
+    if (w<1 || h<1) return;
+    document.body.classList.add('fit-visible-panel');
+    panel.style.width=w+'px';
+    panel.style.transform='none';
+    let scale=Math.min(1,h/Math.max(1,panel.scrollHeight));
+    if(scale<1) {
+      panel.style.width=Math.floor(w/scale)+'px';
+      scale=Math.min(scale,h/Math.max(1,panel.scrollHeight));
+    }
+    panel.style.transform='scale('+scale+')';
+  }
+  const queue=()=>{if(!frame) frame=requestAnimationFrame(fit)};
+  window.addEventListener('resize',queue);
+  window.addEventListener('orientationchange',queue);
+  window.addEventListener('pageshow',queue);
+  if(window.visualViewport) window.visualViewport.addEventListener('resize',queue);
+  document.querySelectorAll('dialog').forEach(d=>d.addEventListener('close',queue));
+  if(document.fonts&&document.fonts.ready) document.fonts.ready.then(queue);
+  queue();
+})();
+</script>
   <dialog data-diagnostics aria-labelledby="diagnostics-title">
     <form method="dialog">
       <div class="card-head"><h2 id="diagnostics-title">Diagnóstico</h2><button>Fechar</button></div>
@@ -1320,25 +1372,14 @@ render();
     cards.forEach(card => card.updateButton());
   }
 
-  function setupDevice(key, {name, prefixes, namePattern, service, notifyId, writeId, createSession, separateFilters = false}) {
+  function setupDevice(key, {name, prefixes, namePattern, service, notifyId, writeId, createSession}) {
     const card = document.querySelector('[data-device="' + key + '"]');
     const status = card.querySelector('[role="status"]');
     const scan = card.querySelector('[data-scan]');
     const disconnect = card.querySelector('[data-disconnect]');
     const log = document.querySelector('[data-log="' + key + '"] ul');
     const storageKey = 'troller.bluetooth.' + key;
-    const serviceFilters = [{services: [service]}];
-    const nameFilters = prefixes.map(namePrefix => ({namePrefix}));
-    const filters = [...serviceFilters, ...nameFilters];
-    // Detect by name or service separately: certain BLE scanners apply
-    // mixed filter arrays differently. No unrestricted picker is used.
-    const serviceScan = separateFilters ? document.createElement('button') : null;
-    if (serviceScan) {
-      serviceScan.type = 'button';
-      serviceScan.textContent = 'Buscar por serviço';
-      serviceScan.title = 'Busca filtrada apenas pelo serviço Bluetooth deste equipamento';
-      scan.after(serviceScan);
-    }
+    const filters = [{services: [service]}, ...prefixes.map(namePrefix => ({namePrefix}))];
     let remembered;
     let device;
     let notifications;
@@ -1358,7 +1399,6 @@ render();
 
     function updateButton() {
       scan.disabled = !supported || connecting || Boolean(device);
-      if (serviceScan) serviceScan.disabled = scan.disabled;
     }
 
     function onNotification(event) {
@@ -1384,7 +1424,6 @@ render();
       }
       disconnect.hidden = true;
       scan.hidden = false;
-      if (serviceScan) serviceScan.hidden = false;
       updateButton();
     }
 
@@ -1496,7 +1535,7 @@ render();
       }
     }
 
-    async function connect(previous, serviceOnly = false) {
+    async function connect(previous) {
       if (!supported || connecting || device || capturePause) return;
       clearTimeout(retry);
       retry = undefined;
@@ -1517,12 +1556,10 @@ render();
       notificationLine = undefined;
       let step = 'busca Bluetooth';
       status.textContent = previous ? 'Reconectando…' : 'Buscando ' + name + '…';
-      const selectedFilters = separateFilters ? (serviceOnly ? serviceFilters : nameFilters) : filters;
-      if (!previous && separateFilters) report(log, serviceOnly ? 'Busca filtrada pelo serviço BLE de ' + name : 'Busca filtrada pelos nomes de ' + name);
 
       try {
         const selected = previous ? (lastGattError ? await stage(() => refreshDevice(previous), 'Recuperação do aparelho', 3000) : previous)
-          : await bounded(bluetooth.requestDevice({filters: selectedFilters, optionalServices: [service]}), 60000, 'Seleção Bluetooth', cancellation);
+          : await bounded(bluetooth.requestDevice({filters, optionalServices: [service]}), 60000, 'Seleção Bluetooth', cancellation);
         if (!previous) attempt.deadline = Date.now() + attemptLimit;
         step = 'seleção do aparelho';
         if (activeDevices.has(selected.id)) {
@@ -1581,7 +1618,6 @@ render();
         remember(selected);
         report(log, name + ' identificado pelo serviço Bluetooth. Notificações habilitadas.');
         scan.hidden = true;
-        if (serviceScan) serviceScan.hidden = true;
         disconnect.hidden = false;
         telemetry.read();
       } catch (error) {
@@ -1642,12 +1678,6 @@ render();
       connect();
     });
 
-    if (serviceScan) serviceScan.addEventListener('click', () => {
-      attempts = 0;
-      lastGattError = undefined;
-      connect(undefined, true);
-    });
-
     disconnect.addEventListener('click', () => {
       clearTimeout(retry);
       remember(undefined);
@@ -1678,11 +1708,11 @@ render();
 
   setupDevice('obd', {name: 'IOS-Vlink', prefixes: ['IOS-Vlink', 'IOS-VLINK', 'iOS-Vlink'], namePattern: /^IOS[- ]?VLINK$/i,
     service: uuid('18f0'), notifyId: uuid('2af0'), writeId: uuid('2af1'), createSession: (...args) => window.SavanaOBD(...args)});
-  setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', separateFilters: true, prefixes: ['AC70','AC70P','Ac70','ac70','AC-70','AC 70','BLUETTI','Bluetti','bluetti'], namePattern: /AC[- _]?70|^BLUETTI/i,
+  setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', prefixes: ['AC70P', 'BLUETTI', 'Bluetti'], namePattern: /AC70P/i,
     createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover)});
   setupDevice('charger', {...bluetti, name:'Charger 1', prefixes:['CHARGER','Charger','charger'], namePattern:/^CHARGER[ -]?1/i,
     createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover, true)});
-  setupDevice('fridge', {name: 'Geladeira Dreiha', separateFilters: true, prefixes: ['A1','a1','Drei','DREI','drei','Alpicool','ALPICOOL','alpicool'], namePattern: /Dreiha|Dreika|^A1|Alpicool/i,
+  setupDevice('fridge', {name: 'Geladeira Dreiha', prefixes: ['A1-', 'A1 ', 'Dreiha', 'Dreika', 'Alpicool'], namePattern: /Dreiha|Dreika|^A1[- ]|Alpicool/i,
     service: uuid('1234'), notifyId: uuid('1236'), writeId: uuid('1235'), createSession: window.CanopyFridge});
 
   const connectionSettings = document.querySelector('[data-connection-settings]');
