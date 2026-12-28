@@ -4,20 +4,31 @@ const API='https://expedicao-ushuaia-savana-2027.cozydust.chatgpt.site/api/';
 const get=id=>document.getElementById(id), dataToggle=get('exp-data'), cameraToggle=get('exp-camera'), status=get('exp-status'), gpsStatus=get('exp-gps'),camStatus=get('exp-camstatus'),camIndicator=get('cam-indicator');
 const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}},del(k){try{localStorage.removeItem(k)}catch{}}};
 let key=store.get('expedition-key')||'', dataOn=!!key&&store.get('expedition-data')!=='off', cameraOn=!!key&&store.get('expedition-camera')!=='off';
-let gps,watch=null,sensors={},media,preview,mediaPromise,mediaEpoch=0,peers=new Map(),videoBusy=false,frameBusy=false,lastView=0,lastPos=null,dirty=false,needsRetry=false,publishPromise=null,bluetti={value:null,at:0};
+let gps,watch=null,gpsGeneration=0,gpsStartedAt=0,sensors={},media,preview,mediaPromise,mediaEpoch=0,peers=new Map(),videoBusy=false,frameBusy=false,lastView=0,lastPos=null,dirty=false,needsRetry=false,publishPromise=null,bluetti={value:null,at:0};
 try{lastPos=JSON.parse(store.get('expedition-position')||'null')}catch{}
 window.SavanaExpedition={get dataEnabled(){return dataOn},sensors(coolant,ambient,load,fuel,ambientAt,fuelAt,boxPipe,boxPan,boxAt){const now=Date.now();sensors={coolant:Number.isFinite(coolant)?coolant:null,ambient:Number.isFinite(ambient)?ambient:null,ambientAt:ambientAt??now,fuel:Number.isFinite(fuel)&&fuel>=0&&fuel<=100?fuel:null,fuelAt:fuelAt??now,boxPipe:Number.isFinite(boxPipe)?boxPipe:null,boxPan:Number.isFinite(boxPan)?boxPan:null,boxAt:boxAt??now,load:Number.isFinite(load)&&load>=0&&load<=100?load:null,at:now}}};
 function ui(){dataToggle.checked=dataOn;cameraToggle.checked=cameraOn;dataToggle.disabled=!key;cameraToggle.disabled=!key;get('exp-unpair').hidden=!key;get('exp-key').hidden=!!key;get('exp-pair').hidden=!!key}
 function note(x){status.textContent=x}
 function request(path,body,kind='application/json'){const ctrl=new AbortController();const t=setTimeout(()=>ctrl.abort(),6500);return fetch(API+path,{method:body===undefined?'GET':'POST',headers:{Authorization:'Bearer '+key,...(body===undefined?{}:{'Content-Type':kind})},body:body===undefined?undefined:kind==='application/json'?JSON.stringify(body):body,cache:'no-store',signal:ctrl.signal}).finally(()=>clearTimeout(t))}
-function gpsStart(){if(!dataOn||watch!==null)return;if(!navigator.geolocation){gpsStatus.textContent='GPS indisponível';return}try{watch=navigator.geolocation.watchPosition(p=>{
- if(!dataOn)return;const c=p.coords;if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||!Number.isFinite(p.timestamp))return;
+function gpsStart(){if(!dataOn||watch!==null)return;if(!navigator.geolocation){gpsStatus.textContent='GPS indisponível';return}const generation=++gpsGeneration;gpsStartedAt=Date.now();try{watch=navigator.geolocation.watchPosition(p=>{
+ if(!dataOn||generation!==gpsGeneration)return;const c=p.coords;if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude)||!Number.isFinite(p.timestamp))return;
  if(lastPos&&p.timestamp<lastPos.positionAt)return;
  if(Number.isFinite(c.accuracy)&&c.accuracy>2000){gpsStatus.textContent='GPS: precisão baixa, mantendo a última posição';return;}
  gps={lat:c.latitude,lon:c.longitude,accuracy:c.accuracy,altitude:Number.isFinite(c.altitude)?c.altitude:null,speed:Number.isFinite(c.speed)&&c.speed>=0?c.speed*3.6:null,heading:Number.isFinite(c.heading)?c.heading:null,positionAt:p.timestamp};
  lastPos=gps;store.set('expedition-position',JSON.stringify(lastPos));gpsStatus.textContent='GPS: precisão '+Math.round(c.accuracy)+' m';
-},e=>{if(!dataOn)return;gpsStatus.textContent='GPS: '+(e.code===1?'autorize a localização':'sem posição, mantendo a última');gps=null},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}catch{gpsStatus.textContent='GPS: indisponível'}}
-function gpsStop(){if(watch!==null)navigator.geolocation?.clearWatch(watch);watch=null;gps=null;gpsStatus.textContent='GPS: compartilhamento desligado'}
+},e=>{if(!dataOn||generation!==gpsGeneration)return;gpsStatus.textContent='GPS: '+(e.code===1?'autorize a localização':'sem posição, mantendo a última');gps=null;if(e.code===1)gpsStartedAt=Date.now()},{enableHighAccuracy:true,maximumAge:3000,timeout:20000})}catch{gpsStatus.textContent='GPS: indisponível'}}
+function gpsStop(){gpsGeneration++;if(watch!==null){try{navigator.geolocation?.clearWatch(watch)}catch{}}watch=null;gps=null;gpsStartedAt=0;gpsStatus.textContent='GPS: compartilhamento desligado'}
+// Bluefy/iOS may keep a watch ID after switching away without delivering new positions.
+// Re-arm only stale GPS watches; do not change any BLE or camera work.
+function gpsRecover(){
+ if(!dataOn||document.hidden)return;
+ const now=Date.now();
+ if(watch===null){if(now-gpsStartedAt>=30000)gpsStart();return}
+ if(now-gpsStartedAt<35000||now-(lastPos?.positionAt||0)<30000)return;
+ gpsGeneration++;
+ try{navigator.geolocation?.clearWatch(watch)}catch{}
+ watch=null;gps=null;gpsStatus.textContent='GPS: recuperando sinal…';gpsStart();
+}
 function parse(s){const n=parseFloat(String(s||'').trim().replace(',','.'));return Number.isFinite(n)?n:null}
 const battery=document.querySelector('[data-device="ac70p"] [data-reading="percent"]');
 function readBattery(){const v=parse(battery?.textContent);bluetti={value:v!=null&&v>=0&&v<=100?v:null,at:Date.now()}}
@@ -56,7 +67,7 @@ dataToggle.onchange=()=>{dataOn=dataToggle.checked;store.set('expedition-data',d
 cameraToggle.onchange=()=>{cameraOn=cameraToggle.checked;store.set('expedition-camera',cameraOn?'on':'off');if(cameraOn)authorizeCamera().finally(publish);else{stopStream();publish()}};
 get('exp-pair').onclick=async()=>{const val=get('exp-key').value.trim();if(!val){note('Informe o código da expedição.');return}get('exp-pair').disabled=true;key=val;try{const r=await request('viewers');if(!r.ok)throw Error();store.set('expedition-key',key);get('exp-key').value='';dataOn=true;cameraOn=true;store.set('expedition-data','on');store.set('expedition-camera','on');ui();gpsStart();publish();await authorizeCamera();publish()}catch{key='';note('Código incorreto ou servidor indisponível.');ui()}finally{get('exp-pair').disabled=false}};
 get('exp-unpair').onclick=async()=>{dataOn=false;cameraOn=false;ui();gpsStop();stopStream();const ok=await publish();key='';store.del('expedition-key');store.del('expedition-data');store.del('expedition-camera');ui();note(ok?'Desvinculado':'Desvinculado · servidor ficará offline por tempo limite')};
-ui();if(key){gpsStart();publish();camStatus.textContent=cameraOn?'Câmera: aguardando espectador':'Câmera desligada'}setInterval(()=>{if(key&&(dataOn||cameraOn||needsRetry))publish()},8000);setInterval(viewers,3500);setInterval(()=>{updateCamIndicator();return frame()},1100);
-const resume=()=>{if(!document.hidden&&key){gpsStart();publish()}};
+ui();if(key){gpsStart();publish();camStatus.textContent=cameraOn?'Câmera: aguardando espectador':'Câmera desligada'}setInterval(()=>{gpsRecover();if(key&&(dataOn||cameraOn||needsRetry))publish()},8000);setInterval(viewers,3500);setInterval(()=>{updateCamIndicator();return frame()},1100);
+const resume=()=>{if(!document.hidden&&key){gpsStart();gpsRecover();publish()}};
 document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);window.addEventListener('offline',()=>{lastFrameSentAt=0;updateCamIndicator()});
 })();
