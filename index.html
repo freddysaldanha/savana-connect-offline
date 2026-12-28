@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.37</title>
+  <title>Savana Connect 2.38</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -406,6 +406,15 @@ html, body { background-color: #0b1114; }
 
 .site-title { display: flex; align-items: baseline; gap: .4rem; min-width: 0; }
 .site-version { color: var(--muted); font-size: .68rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Camera audience: reserve space in both states; only the lamp pulses. */
+.site-title { align-items: center; }
+.cam-indicator { display: inline-flex; align-items: center; justify-content: center; gap: .25rem; flex: 0 0 3.15rem; width: 3.15rem; height: 1.5rem; border: 1px solid #405344; border-radius: .35rem; color: #9bad9c; font-size: .69rem; font-weight: 700; letter-spacing: .025em; white-space: nowrap; }
+.cam-indicator .cam-light { width: .48rem; height: .48rem; flex: 0 0 .48rem; border-radius: 50%; background: #66746b; }
+.cam-indicator[data-state="live"] { border-color: #578961; color: #a6f5b2; }
+.cam-indicator[data-state="live"] .cam-light { background: #62f383; animation: cam-pulse 1.35s ease-in-out infinite; }
+@keyframes cam-pulse { 0%,100% { opacity: 1; } 50% { opacity: .2; } }
+@media (prefers-reduced-motion: reduce) { .cam-indicator[data-state="live"] .cam-light { animation: none; } }
+
 @media (orientation: landscape) and (min-width: 520px) and (max-width: 1000px) {
   .panel {
     width: 100%;
@@ -568,7 +577,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.37</span></span></h1></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.38</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -2332,6 +2341,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.37"></script><script src="starlink.js?v=2.37"></script><script src="offline.js?v=2.37"></script></body>
+</script><script src="expedition.js?v=2.38"></script><script src="starlink.js?v=2.38"></script><script src="offline.js?v=2.38"></script></body>
 </html>
 
