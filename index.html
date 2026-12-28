@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.35</title>
+  <title>Savana Connect 2.36</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -577,7 +577,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.35</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.36</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -1347,8 +1347,8 @@ render();
 
   const uuid = short => '0000' + short + '-0000-1000-8000-00805f9b34fb';
   const bluetti = { service: uuid('ff00'), notifyId: uuid('ff01'), writeId: uuid('ff02') };
-  const bluetooth = navigator.bluetooth;
-  const supported = typeof bluetooth?.requestDevice === 'function';
+  let bluetooth = navigator.bluetooth;
+  let supported = typeof bluetooth?.requestDevice === 'function';
   const activeDevices = new Set();
   const cards = [];
   let connecting = false;
@@ -1401,7 +1401,6 @@ render();
     let attempts = 0;
     let established = false;
     let lastGattError;
-    let advertisementUnavailable = false;
     let connectedAt;
     let lastNotificationAt = 0;
     let currentAttempt;
@@ -1410,6 +1409,7 @@ render();
 
     function updateButton() {
       scan.disabled = !supported || connecting || Boolean(device);
+      if (supported && status.textContent === "Bluetooth indisponível neste navegador") status.textContent = "Desconectado";
     }
 
     function onNotification(event) {
@@ -1422,12 +1422,12 @@ render();
 
     function releaseDevice() {
       established = false;
-      telemetry?.stop();
+      try { telemetry?.stop(); } catch {}
       telemetry = undefined;
-      notifications?.removeEventListener('characteristicvaluechanged', onNotification);
+      try { notifications?.removeEventListener('characteristicvaluechanged', onNotification); } catch {}
       notifications = undefined;
       if (device) {
-        device.removeEventListener('gattserverdisconnected', onDisconnected);
+        try { device.removeEventListener('gattserverdisconnected', onDisconnected); } catch {}
         activeDevices.delete(device.id);
         // Cancel a pending GATT connection as well as an established one.
         try { device.gatt?.disconnect(); } catch {}
@@ -1476,13 +1476,14 @@ render();
         return;
       }
       if (reconnect && Date.now() - connectedAt > 30000) attempts = 0;
+      lastGattError = 'Bluetooth interrompido';
       releaseDevice();
       status.textContent = reconnect ? 'Reconectando…' : 'Conexão interrompida';
       report(log, 'Conexão interrompida pelo aparelho ou navegador.');
       if (reconnect) scheduleReconnect(retryDelay());
     }
 
-    function resume(force = false) {
+    function resume(force = false, afterSuspend = false) {
       if (document.hidden || capturePause) return;
       const now = Date.now();
       if (currentAttempt) {
@@ -1491,7 +1492,7 @@ render();
         }
         return;
       }
-      if (established && device && (!device.gatt?.connected || now - lastNotificationAt > staleLimit)) {
+      if (established && device && (!device.gatt?.connected || now - lastNotificationAt > (afterSuspend ? 8000 : staleLimit))) {
         report(log, 'Sessão Bluetooth sem resposta; reiniciando apenas este aparelho.');
         lastGattError = 'Sessão sem resposta';
         releaseDevice();
@@ -1499,6 +1500,7 @@ render();
         attempts = 0;
         scheduleReconnect(200);
       } else if (remembered && !device && (force || retry === undefined)) {
+        if (afterSuspend) { lastGattError = 'Retorno do Bluetooth'; attempts = 0; }
         scheduleReconnect(200);
       }
     }
@@ -1513,36 +1515,6 @@ render();
         return sameName.length === 1 ? sameName[0] : previous;
       } catch {
         return previous;
-      }
-    }
-
-    async function waitForAdvertisement(selected) {
-      if (advertisementUnavailable) return;
-      if (typeof selected.watchAdvertisements !== 'function') {
-        advertisementUnavailable = true;
-        report(log, 'Bluefy não expõe a busca automática pelo sinal Bluetooth. Tentando GATT direto.');
-        return;
-      }
-      const controller = new AbortController();
-      let detected = false;
-      let heard;
-      const advertisement = new Promise(resolve => { heard = resolve; });
-      const onAdvertisement = () => { detected = true; heard(); };
-      selected.addEventListener('advertisementreceived', onAdvertisement);
-      const timer = setTimeout(heard, 3800);
-      try {
-        const watching = Promise.resolve().then(() => selected.watchAdvertisements({signal: controller.signal}));
-        await Promise.race([advertisement, watching.then(() => advertisement)]);
-        if (detected) report(log, 'Sinal de ' + name + ' detectado antes de reconectar.');
-      } catch (error) {
-        if (error?.name === 'NotSupportedError' || error?.name === 'NotAllowedError' || error?.name === 'SecurityError') {
-          advertisementUnavailable = true;
-          report(log, 'Bluefy recusou a busca automática pelo sinal (' + error.name + '). Tentando GATT direto.');
-        }
-      } finally {
-        clearTimeout(timer);
-        selected.removeEventListener('advertisementreceived', onAdvertisement);
-        controller.abort();
       }
     }
 
@@ -1583,7 +1555,7 @@ render();
           throw new Error('Selecione ' + name + ' na lista do Bluefy.');
         }
 
-        if (previous && lastGattError) await stage(() => waitForAdvertisement(selected), 'Busca de sinal', 4500);
+        // Reconnect directly using the freshly authorized device. Bluefy may stall optional advertisement scans.
         device = selected;
         activeDevices.add(selected.id);
         report(log, 'Dispositivo selecionado para ' + name + ': ' + (advertisedName || 'sem nome anunciado'));
@@ -1611,6 +1583,7 @@ render();
         const session = createSession(card, writer, message => report(log, message), () => {
           if (telemetry !== session || !established) return;
           if (Date.now() - connectedAt > 30000) attempts = 0;
+          lastGattError = 'Sessão interrompida';
           releaseDevice();
           status.textContent = 'Reconectando…';
           scheduleReconnect(retryDelay());
@@ -1674,6 +1647,7 @@ render();
         } else if (!missingAuthorizationReported) {
           missingAuthorizationReported = true;
           report(log, 'O Bluefy ainda não devolveu a autorização de ' + name + '. Se necessário, selecione o aparelho novamente.');
+          status.textContent = 'Aguardando autorização Bluetooth…';
         }
       } catch {
         return;
@@ -1749,10 +1723,25 @@ render();
   let authorizationCheck = false;
   let lastAuthorizationCheck = 0;
   let lastHeartbeat = Date.now();
+  let hiddenAt = 0;
+  let watchedBluetooth;
+  function detectBluetooth() {
+    const current = navigator.bluetooth;
+    const wasSupported = supported;
+    bluetooth = current;
+    supported = typeof current?.requestDevice === 'function';
+    if (current && current !== watchedBluetooth) {
+      try { watchedBluetooth?.removeEventListener?.('availabilitychanged', resumeAfterRadio); } catch {}
+      watchedBluetooth = current;
+      try { current.addEventListener?.('availabilitychanged', resumeAfterRadio); } catch {}
+    }
+    if (supported !== wasSupported) cards.forEach(card => card.updateButton());
+    return supported && !wasSupported;
+  }
   async function restorePermissions(force = false) {
     if (!supported || typeof bluetooth.getDevices !== 'function' || document.hidden || authorizationCheck) return;
     const now = Date.now();
-    if (!force && (!cards.some(card => card.needsAuthorization()) || now - lastAuthorizationCheck < 20000)) return;
+    if (!force && (!cards.some(card => card.needsAuthorization()) || now - lastAuthorizationCheck < 8000)) return;
     if (force && now - lastAuthorizationCheck < 1000) return;
     authorizationCheck = true;
     lastAuthorizationCheck = now;
@@ -1767,28 +1756,42 @@ render();
     }
   }
 
-  function resumeBluetooth() {
-    if (document.hidden) return;
-    lastHeartbeat = Date.now();
-    cards.forEach(card => card.resume(true));
+  function resumeBluetooth(afterRadio = false) {
+    if (document.hidden) { hiddenAt ||= Date.now(); return; }
+    const now = Date.now();
+    const resumed = afterRadio === true || now - lastHeartbeat > 10000 || (hiddenAt && now - hiddenAt > 8000);
+    hiddenAt = 0;
+    lastHeartbeat = now;
+    detectBluetooth();
+    cards.forEach(card => card.resume(true, resumed));
     restorePermissions(true);
   }
+  function resumeAfterRadio(event) {
+    if (event?.value === false) return;
+    resumeBluetooth(true);
+    // iOS can restore Wi-Fi before the BLE bridge is ready.
+    setTimeout(() => { if (!document.hidden) resumeBluetooth(true); }, 2500);
+  }
 
-  document.addEventListener('visibilitychange', resumeBluetooth);
-  window.addEventListener('pageshow', resumeBluetooth);
-  window.addEventListener('focus', resumeBluetooth);
+  document.addEventListener('visibilitychange', () => resumeBluetooth());
+  window.addEventListener('pageshow', () => resumeBluetooth());
+  window.addEventListener('focus', () => resumeBluetooth());
+  window.addEventListener('online', resumeAfterRadio);
   // iOS may suspend timers without a visibility event. Detect the gap as well.
   setInterval(() => {
-    if (document.hidden) return;
+    if (document.hidden) { hiddenAt ||= Date.now(); return; }
     const now = Date.now();
-    const resumed = now - lastHeartbeat > 20000;
+    const resumed = now - lastHeartbeat > 10000 || (hiddenAt && now - hiddenAt > 8000);
+    hiddenAt = 0;
     lastHeartbeat = now;
-    cards.forEach(card => card.resume(resumed));
-    restorePermissions(resumed);
-  }, 5000);
+    const newlySupported = detectBluetooth();
+    cards.forEach(card => card.resume(resumed || newlySupported, resumed));
+    restorePermissions(resumed || newlySupported);
+  }, 4000);
 
   document.querySelector('#startup').textContent = 'Bluetooth inicializado.';
   report(diagnostics, 'Web Bluetooth: ' + (supported ? 'disponível' : 'indisponível'));
+  detectBluetooth();
   if (supported && typeof bluetooth.getDevices === 'function') resumeBluetooth();
   else if (supported) {
     report(diagnostics, 'Este navegador exige nova seleção ao reabrir. A reconexão automática funciona na aba aberta.');
@@ -2341,6 +2344,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.35"></script><script src="starlink.js?v=2.35"></script><script src="offline.js?v=2.35"></script></body>
+</script><script src="expedition.js?v=2.36"></script><script src="starlink.js?v=2.36"></script><script src="offline.js?v=2.36"></script></body>
 </html>
 
