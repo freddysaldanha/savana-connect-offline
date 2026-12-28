@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.40.1 · TPMS experimental</title>
+  <title>Savana Connect 2.39</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -573,39 +573,13 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
   body.fit-visible-panel { overflow-x: hidden; }
   body.fit-visible-panel main.panel { position: absolute; top: 0; left: 0; transform-origin: top left; }
 }
-</style><style>
-/* Experimental card only: stable production shell remains unchanged. */
-.tpms-return{padding:.3rem .45rem;border:1px solid #405344;border-radius:.4rem;text-decoration:none;white-space:nowrap}
-.drive-side.caixa{justify-content:flex-start}
-.shift-body>.shift-values{min-height:clamp(6.2rem,22vh,11rem)}
-.tpms-card{margin-top:.5rem;padding:.38rem .42rem;border:1px solid #354a39;background:#101d15;border-radius:.55rem;min-width:0}
-.tpms-head{display:flex;align-items:center;justify-content:space-between;gap:.25rem}
-.tpms-head h2{font-size:.68rem;color:#c5d4c3;white-space:nowrap}
-.tpms-head button{min-height:27px;font-size:.65rem;padding:.12rem .3rem;white-space:nowrap}
-.tpms-layout{display:grid;grid-template-columns:1fr 1fr;gap:.15rem .4rem;margin:.2rem 0;position:relative;align-items:center}
-.tpms-car{grid-column:1/-1;width:100%;height:2rem;color:#859a87}
-.tpms-wheel{display:flex;min-width:0;align-items:center;justify-content:space-between;gap:.15rem;font-size:.62rem;color:#aec0b0;border:1px solid #344839;border-radius:.25rem;padding:.12rem .2rem;background:#17291e;white-space:nowrap}
-.tpms-wheel strong{font-size:.82rem;color:#c5ee76;font-variant-numeric:tabular-nums;white-space:nowrap}
-.tpms-wheel small{font-size:.62rem;color:#aac4b8;white-space:nowrap}
-.tpms-note{font-size:.58rem;color:#b5c3b7;overflow-wrap:anywhere;line-height:1.2}
-.tpms-note[data-problem="true"]{color:#ffd188}
-@media(orientation:landscape) and (max-height:520px){
- .drive-side.caixa{padding-top:.25rem}
- .shift-body>.shift-values{min-height:clamp(4.8rem,19vh,7rem)}
- .tpms-card{margin-top:.25rem;padding:.18rem .25rem}
- .tpms-layout{gap:.1rem .2rem;margin:.1rem 0}
- .tpms-car{height:1.25rem}
- .tpms-head button{min-height:23px;font-size:.6rem;padding:.08rem .18rem}
- .tpms-wheel strong{font-size:.73rem}.tpms-wheel small,.tpms-wheel span{font-size:.55rem}
-}
-</style>
-</head>
+</style></head>
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40.1</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.39</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
-        <a class="tpms-return" href="Savana239.html">Voltar 2.39</a><button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
+        <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
     </header>
     <div class="console-strip">
@@ -634,11 +608,6 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
             <span>Cárter <b data-car="temp">—</b></span>
         </div>
       </div>
-      <section class="tpms-card" aria-label="Pressão dos pneus experimental">
-<div class="tpms-head"><h2>PNEUS · TESTE</h2><button type="button" data-tpms-test disabled>Pausar</button><button type="button" data-tpms-log disabled>Log</button></div>
-<div class="tpms-layout"><div class="tpms-wheel" title="Canal 1: posição a confirmar"><span>P1</span><strong data-tpms-p="1">—</strong><small data-tpms-t="1">—</small></div><div class="tpms-wheel" title="Canal 2: posição a confirmar"><span>P2</span><strong data-tpms-p="2">—</strong><small data-tpms-t="2">—</small></div>
-<svg class="tpms-car" viewBox="0 0 200 35" role="img" aria-label="Desenho de uma picape, frente à direita" fill="none"><rect x="30" y="5" width="140" height="25" rx="8" fill="#263c2c" stroke="currentColor"/><rect x="36" y="9" width="52" height="17" rx="2" stroke="currentColor"/><rect x="93" y="7" width="40" height="21" rx="4" fill="#182c20" stroke="currentColor"/><path d="M139 8L164 12V23L139 27Z" fill="#394f37" stroke="currentColor"/><rect x="46" y="1" width="24" height="6" rx="2" fill="currentColor"/><rect x="46" y="28" width="24" height="6" rx="2" fill="currentColor"/><rect x="132" y="1" width="24" height="6" rx="2" fill="currentColor"/><rect x="132" y="28" width="24" height="6" rx="2" fill="currentColor"/><path d="M176 17.5h16m-5-5 5 5-5 5" stroke="#c5ee76" stroke-width="2" stroke-linecap="round"/></svg>
-<div class="tpms-wheel" title="Canal 3: posição a confirmar"><span>P3</span><strong data-tpms-p="3">—</strong><small data-tpms-t="3">—</small></div><div class="tpms-wheel" title="Canal 4: posição a confirmar"><span>P4</span><strong data-tpms-p="4">—</strong><small data-tpms-t="4">—</small></div></div><p class="tpms-note" data-tpms-status>Automático · PSI · posições a confirmar.</p></section>
     </article>
   </div>
 </section>
@@ -2058,40 +2027,6 @@ render();
   exportButton.onclick = exportRecording;
   restoreRecording();
 
-
-// OBDb Mitsubishi-Triton (CC BY-SA 4.0) *experimental* candidate: request 0x773/21A8, response 0x774.
-// https://github.com/OBDb/Mitsubishi-Triton/blob/main/signalsets/v3/default.json
-// The reference requests a proprietary diagnostic session; this pilot deliberately DOES NOT enter it.
-// Only read in the ordinary session; a slow, serialized probe starts after healthy OBD cycles.
-const tpmsButton=document.querySelector('[data-tpms-test]'),tpmsLog=document.querySelector('[data-tpms-log]'),tpmsStatus=document.querySelector('[data-tpms-status]');
-let tpmsPaused=false,tpmsRunning=false,tpmsNextProbeAt=0,tpmsTransportFailures=0,tpmsLastLog='',tpmsLogs=[];
-function tpmsMessage(message,problem=false){tpmsStatus.textContent=message;tpmsStatus.dataset.problem=String(problem)}
-function tpmsClear(){for(let n=1;n<=4;n++){document.querySelector('[data-tpms-p="'+n+'"]').textContent='—';document.querySelector('[data-tpms-t="'+n+'"]').textContent='—'}}
-tpmsButton.onclick=()=>{if(tpmsRunning)return;tpmsPaused=!tpmsPaused;tpmsButton.textContent=tpmsPaused?'Retomar':'Pausar';if(tpmsPaused){tpmsClear();tpmsMessage('Consulta TPMS pausada.')}else{tpmsTransportFailures=0;tpmsNextProbeAt=0;tpmsMessage('Aguardando leitura OBD2…')}};
-tpmsLog.onclick=async()=>{if(!tpmsLastLog)return;if(navigator.share){try{await navigator.share({title:'Savana TPMS',text:tpmsLastLog});return}catch(e){if(e.name==='AbortError')return}}window.prompt('Copia este resultado e envia ao Dot:',tpmsLastLog)};
-function parseTpmsIsoTp(raw,rx='774'){
- let payload=[],total=0,next=1;
- for(const line of raw.toUpperCase().split(/[\r\n]+/)){
-   let h=line.replace(/\s/g,'');
-   if(!h.startsWith(rx)||!/^[0-9A-F]+$/.test(h))continue;
-   h=h.slice(rx.length);
-   // Some ELM firmwares include the DLC nibble after the 11-bit ID.
-   if(h.length%2===1&&/^[0-8]/.test(h))h=h.slice(1);
-   if(h.length%2||h.length<4)continue;
-   const a=(h.match(/../g)||[]).map(v=>parseInt(v,16)),type=a[0]>>4;
-   if(type===0){const n=a[0]&15;if(n>0&&n<=7&&a.length>=n+1)return a.slice(1,n+1);return []}
-   if(type===1){total=((a[0]&15)<<8)|a[1];if(total<=7||total>256)return [];payload=a.slice(2);next=1}
-   else if(type===2&&total){if((a[0]&15)!==(next&15))return [];next++;payload.push(...a.slice(1))}
-   if(total&&payload.length>=total)return payload.slice(0,total)
- }
- return [];
-}
-function decodeTpmsA8(payload){
- if(payload[0]!==0x61||payload[1]!==0xA8||payload.length<26)return null;
- const data=payload.slice(2);
- return Array.from({length:4},(_,i)=>{const p=data[15+i],t=data[20+i];return {psi:p===0||p===255?null:p/5,temp:t===255||t===0?null:t-50}});
-}
-
   window.SavanaOBD = (card, writer, report, recover) => {
     const status = card.querySelector('[role="status"]');
     const reportedGearCodes = new Set();
@@ -2266,43 +2201,6 @@ function decodeTpmsA8(payload){
         if(!stopped && !outOfSync)for(const c of ['ATFCSM0','ATCRA','ATS0','ATH0','ATSH7E0'])await setup(c);
       }
     }
-
-    async function runTpmsProbe(){
-      tpmsRunning=true;tpmsButton.disabled=true;tpmsNextProbeAt=Date.now()+60000;
-      let raw='',details=[],restoreFailed=false;
-      const setup=async c=>{const reply=await query(c);details.push(c+': '+reply.trim());if(!/\bOK\b/i.test(reply))throw new Error('Adaptador recusou '+c)};
-      try{
-        tpmsMessage('Consultando TPMS · 773/21A8…');
-        try{
-          for(const c of ['ATH1','ATS1','ATSH773','ATCRA774','ATFCSH773','ATFCSD300000','ATFCSM1'])await setup(c);
-          raw=await query('21A8');
-        }finally{
-          if(!stopped&&!outOfSync){try{for(const c of ['ATFCSM0','ATCRA','ATS0','ATH0','ATSH7E0'])await setup(c)}catch(e){restoreFailed=true;throw e}}
-        }
-        const payload=parseTpmsIsoTp(raw),decoded=decodeTpmsA8(payload);
-        tpmsTransportFailures=0;
-        if(!decoded){tpmsClear();tpmsMessage('Sem resposta válida · nova tentativa em 60 s.',true);return}
-        let count=0;
-        tpmsClear();
-        decoded.forEach((v,i)=>{
-          if(v.psi!=null&&v.psi>=5&&v.psi<=51){document.querySelector('[data-tpms-p="'+(i+1)+'"]').textContent=v.psi.toFixed(1)+' psi';count++}
-          if(v.temp!=null&&v.temp>=-40&&v.temp<=100)document.querySelector('[data-tpms-t="'+(i+1)+'"]').textContent=v.temp+'°';
-        });
-        if(count)tpmsNextProbeAt=Date.now()+30000;
-        tpmsMessage(count?'Candidatos '+count+'/4 · '+new Date().toLocaleTimeString('pt-BR')+' · não validados.':'Sem valores plausíveis · tentando novamente em 60 s.',!count);
-      }catch(e){
-        tpmsClear();tpmsMessage('Teste interrompido · retomando telemetria.',true);
-        details.push('Erro: '+e.message);
-        tpmsNextProbeAt=Date.now()+120000;
-        if(++tpmsTransportFailures>=2){tpmsPaused=true;tpmsButton.textContent='Retomar';tpmsMessage('TPMS pausado após falhas de comunicação.',true)}
-        // Real adapter timeout must use the existing recovery path, not issue more queries.
-        if(outOfSync||restoreFailed)throw e;
-      }finally{
-        tpmsLogs.push(['Savana 2.40.1 TPMS experimental (somente leitura)',new Date().toISOString(),'Consulta: 773 → 774 / 21 A8','Resposta:',raw||'(sem resposta)',...details].join('\n'));if(tpmsLogs.length>3)tpmsLogs.shift();tpmsLastLog=tpmsLogs.join('\n\n---\n');
-        tpmsLog.disabled=false;tpmsRunning=false;tpmsButton.disabled=stopped;
-      }
-    }
-
     async function runSession(onHealthySample) {
         status.textContent='Preparando adaptador…';
         await wait(1500);
@@ -2316,8 +2214,7 @@ function decodeTpmsA8(payload){
           if (Date.now()>=deadline) throw new Error('A central não respondeu à consulta inicial.');
           await wait(1200);
         }
-        tpmsButton.disabled=false;tpmsButton.textContent=tpmsPaused?'Retomar':'Pausar';if(!tpmsNextProbeAt)tpmsNextProbeAt=Date.now()+5000;
-        let iat,coolant,baro,rail,ambient,fuel,ambientAt=0,fuelAt=0,lastAmbientProbe=0,lastFuelProbe=0,sample=0,missing=0,tpmsHealthyCycles=0;
+        let iat,coolant,baro,rail,ambient,fuel,ambientAt=0,fuelAt=0,lastAmbientProbe=0,lastFuelProbe=0,sample=0,missing=0;
         while (!stopped) {
           const recording = activeRecording;
           await query('ATSH7E0');
@@ -2363,9 +2260,6 @@ function decodeTpmsA8(payload){
               pedalPct:pedal==null?undefined:pedal*100/255});
             if (readExtra || recording !== probeRecording) await captureTransmissionProbes(recording);
           }
-          // TPMS is read automatically at low rate, after healthy telemetry cycles. Never compete with recording or other queries.
-          tpmsHealthyCycles=rpm==null?0:Math.min(5,tpmsHealthyCycles+1);
-          if(!tpmsPaused&&!tpmsRunning&&!recording&&tpmsHealthyCycles>=3&&Date.now()>=tpmsNextProbeAt)await runTpmsProbe();
           // Prioritize synchronized RPM/shaft readings; query dashboard and HVAC at low rate.
           if(Date.now()-lastFuelProbe>=30000){
             lastFuelProbe=Date.now();
@@ -2443,7 +2337,7 @@ function decodeTpmsA8(payload){
         return;
       }
     },stop() {
-      stopped=true;tpmsRunning=false;tpmsButton.disabled=true;tpmsClear();pending?.finish(new Error('Sessão encerrada.'));window.SavanaEngine.stop();
+      stopped=true;pending?.finish(new Error('Sessão encerrada.'));window.SavanaEngine.stop();
     }};
   };
 })();
