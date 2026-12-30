@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.39</title>
+  <title>Savana Connect 2.39.1</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -883,6 +883,8 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
     let latest;
     let sessionKey;
     let updatedAt = 0;
+    // AC70P only: tolerate transient BLE read failures without restarting its link.
+    let consecutiveReadFailures = 0;
 
     function show(message) {
       status.textContent = message;
@@ -932,7 +934,10 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
     function receive(secure = false) {
       return new Promise((resolve, reject) => {
         if (stopped) { reject(new Error('Conexão encerrada.')); return; }
-        const timeout = setTimeout(() => finish(new Error('Tempo esgotado aguardando a Bluetti.')), 6000);
+        const timeout = setTimeout(() => {
+          if (!charger) buffer = new Uint8Array(0);
+          finish(new Error('Tempo esgotado aguardando a Bluetti.'));
+        }, charger ? 6000 : 9000);
         function finish(error, data) {
           clearTimeout(timeout);
           pending = undefined;
@@ -1055,6 +1060,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         }
         const values = await snapshot(sessionKey);
         if (stopped) return;
+        consecutiveReadFailures = 0;
         latest = values;
         updatedAt = Date.now();
         for (const [name, value] of Object.entries(values)) fields[name].textContent = value;
@@ -1067,6 +1073,22 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
           show(charger && values.input === '—' ? 'Sem leitura' : 'Conectado');
         }
         timer = setTimeout(() => poll().catch(fail), 4200);
+      } catch (error) {
+        if (stopped) return;
+        // Never repeat an output-control command; retry telemetry reads only.
+        if (charger || action || ++consecutiveReadFailures >= 3) throw error;
+        latest = undefined;
+        updatedAt = 0;
+        for (const key of Object.keys(fields)) fields[key].textContent = '—';
+        if (chargeBar) chargeBar.value = 0;
+        buffer = new Uint8Array(0);
+        show('Leitura temporariamente indisponível · tentando novamente');
+        report('AC70P: falha de leitura ' + consecutiveReadFailures + '/3: ' + error.message);
+        timer = setTimeout(() => {
+          if (stopped) return;
+          buffer = new Uint8Array(0);
+          poll().catch(fail);
+        }, 3000 * consecutiveReadFailures);
       } finally {
         busy = false;
         refreshControls();
@@ -1466,6 +1488,7 @@ render();
     }
 
     function retryDelay() {
+      if (key === 'ac70p') return Math.min(30000, 5000 * 2 ** Math.max(0, Math.min(attempts - 1, 3)));
       return Math.min(15000, 2000 * 2 ** Math.max(0, Math.min(attempts - 1, 3)));
     }
 
@@ -1475,7 +1498,7 @@ render();
         currentAttempt.cancel(new Error('O aparelho se desconectou durante a conexão.'));
         return;
       }
-      if (reconnect && Date.now() - connectedAt > 30000) attempts = 0;
+      if (reconnect && Date.now() - connectedAt > (key === 'ac70p' ? 90000 : 30000)) attempts = 0;
       releaseDevice();
       status.textContent = reconnect ? 'Reconectando…' : 'Conexão interrompida';
       report(log, 'Conexão interrompida pelo aparelho ou navegador.');
@@ -1491,14 +1514,14 @@ render();
         }
         return;
       }
-      if (established && device && (!device.gatt?.connected || now - lastNotificationAt > staleLimit)) {
+      if (established && device && (!device.gatt?.connected || now - lastNotificationAt > (key === 'ac70p' ? 60000 : staleLimit))) {
         report(log, 'Sessão Bluetooth sem resposta; reiniciando apenas este aparelho.');
         lastGattError = 'Sessão sem resposta';
         releaseDevice();
         status.textContent = 'Reconectando…';
         attempts = 0;
-        scheduleReconnect(200);
-      } else if (remembered && !device && (force || retry === undefined)) {
+        scheduleReconnect(key === 'ac70p' ? retryDelay() : 200);
+      } else if (remembered && !device && ((force && key !== 'ac70p') || retry === undefined)) {
         scheduleReconnect(200);
       }
     }
@@ -1610,7 +1633,7 @@ render();
         if (device !== selected) throw new Error('O aparelho se desconectou.');
         const session = createSession(card, writer, message => report(log, message), () => {
           if (telemetry !== session || !established) return;
-          if (Date.now() - connectedAt > 30000) attempts = 0;
+          if (Date.now() - connectedAt > (key === 'ac70p' ? 90000 : 30000)) attempts = 0;
           releaseDevice();
           status.textContent = 'Reconectando…';
           scheduleReconnect(retryDelay());
@@ -2341,6 +2364,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.39"></script><script src="starlink.js?v=2.39"></script><script src="offline.js?v=2.39"></script></body>
+</script><script src="expedition.js?v=2.39.1"></script><script src="starlink.js?v=2.39.1"></script><script src="offline.js?v=2.39.1"></script></body>
 </html>
 
