@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.39.1</title>
+  <title>Savana Connect 2.40</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -543,7 +543,8 @@ body .panel .vehicle-devices button[data-fridge-power][aria-pressed="true"] {
 }
 body .panel .vehicle-devices button[data-output]:disabled,
 body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; }
-.fridge .power { min-width: 0; padding-inline: .18rem; font-size: clamp(.72rem,1.6vw,.9rem); line-height: 1.2; }
+.fridge .power { min-width: 0; padding-inline: .18rem; font-size: clamp(.72rem,1.6vw,.9rem); line-height: 1.2; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+.fridge .power b { white-space: nowrap; font-size: .9em; }
 @media (orientation: landscape) and (max-height: 520px) {
   .battery [data-reading="percent"] { font-size: 1.65rem; }
   .battery .switches button { min-height: 32px; }
@@ -577,7 +578,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.39</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -644,13 +645,13 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <div class="fridge-grid">
           <button class="metric zone" type="button" data-zone="1" disabled><span>Zona 1</span><strong data-temp="1">—</strong><small>Alvo <b data-target="1">—</b></small></button>
           <button class="metric zone" type="button" data-zone="2" disabled><span>Zona 2</span><strong data-temp="2">—</strong><small>Alvo <b data-target="2">—</b></small></button>
-          <button class="power" type="button" data-fridge-power aria-pressed="false" disabled>Energia <b data-fridge-state>—</b></button>
+          <button class="power" type="button" data-fridge-power aria-pressed="false" title="Toque para ligar/desligar; segure 1 segundo para alternar ECO/MAX" disabled>Energia <b data-fridge-state>—</b></button>
         </div>
         <dialog data-temperature aria-labelledby="temperature-title">
           <form method="dialog">
             <h2 id="temperature-title">Temperatura</h2>
             <div class="choices">
-              <button value="4">4 °C</button>
+              <button value="3">3 °C</button>
               <button value="-4">−4 °C</button>
               <button value="-18">−18 °C</button>
             </div>
@@ -1130,7 +1131,8 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 (() => {
   'use strict';
 
-  const targetPresets = new Set([4, -4, -18]);
+  const targetPresets = new Set([3, -4, -18]);
+  const validMode = value => value === 0 || value === 1;
   const preservedFields = [0,1,2,3,4,5,6,7,8,9,10,11,12,13,18,21,22,23,24,25];
   const checksum = bytes => bytes.reduce((sum, byte) => sum + byte, 0);
   const signed = byte => byte < 128 ? byte : byte - 256;
@@ -1151,6 +1153,8 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
     let busy = false;
     let stopped = false;
     let selectedZone;
+    let press = null;
+    let suppressClickUntil = 0;
 
     function refreshControls() {
       const ready = !stopped && !busy && latest && Date.now() - updatedAt < 12000;
@@ -1163,7 +1167,9 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       clearTimeout(timer);
       pending?.finish(new Error('Conexão encerrada.'));
       if (dialog.open) dialog.close('cancel');
+      press = null;
       power.onclick = null;
+      power.onpointerdown = power.onpointerup = power.onpointercancel = power.onlostpointercapture = power.oncontextmenu = null;
       dialog.onclose = null;
       zones.forEach(button => { button.onclick = null; });
       refreshControls();
@@ -1227,7 +1233,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       temperatures[1].textContent = label(26);
       targets[0].textContent = label(4);
       targets[1].textContent = label(18);
-      powerState.textContent = state[1] ? 'Ligada' : 'Desligada';
+      powerState.textContent = state[1] ? 'Ligada · ' + (validMode(state[2]) ? (state[2] ? 'ECO' : 'MAX') : '—') : 'Desligada';
       power.setAttribute('aria-pressed', String(Boolean(state[1])));
     }
 
@@ -1242,7 +1248,11 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         let confirmed = true;
         if (action) {
           const {index, desired} = action;
-          if (index !== 1 && (state[9] !== 0 || !targetPresets.has(desired))) {
+          // All writes start with a fresh state. Only the requested field may change.
+          const allowed = (index === 1 && validMode(desired)) ||
+            (index === 2 && state[1] === 1 && validMode(state[2]) && validMode(desired)) ||
+            ((index === 4 || index === 18) && state[9] === 0 && targetPresets.has(desired));
+          if (!allowed) {
             confirmed = false;
           } else if (signed(state[index]) !== desired) {
             const expected = state.slice();
@@ -1295,8 +1305,44 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       }
     };
 
-    power.onclick = () => {
-      if (!power.disabled) update({index: 1, desired: latest[1] ? 0 : 1});
+    // Dispatch exactly one action on release; cancellation or dragging outside
+    // the button never sends a command. The subsequent native click is ignored.
+    power.onpointerdown = event => {
+      if (power.disabled || !event.isPrimary || event.button !== 0 || press) return;
+      clearTimeout(timer);
+      press = { id: event.pointerId, at: Date.now() };
+      suppressClickUntil = Date.now() + 1500;
+      try { power.setPointerCapture(event.pointerId); } catch {}
+    };
+    function cancelPress(event) {
+      if (!press || event.pointerId !== press.id) return;
+      press = null;
+      suppressClickUntil = Date.now() + 1000;
+      if (!stopped) update();
+    }
+    power.onpointercancel = power.onlostpointercapture = cancelPress;
+    power.onpointerup = event => {
+      if (!press || event.pointerId !== press.id) return;
+      const elapsed = Date.now() - press.at;
+      press = null;
+      suppressClickUntil = Date.now() + 1000;
+      const rect = power.getBoundingClientRect();
+      const inside = event.clientX >= rect.left && event.clientX <= rect.right &&
+        event.clientY >= rect.top && event.clientY <= rect.bottom;
+      if (!inside || power.disabled || stopped) { if (!stopped) update(); return; }
+      if (elapsed >= 1000) {
+        if (latest[1] === 1 && validMode(latest[2])) update({index: 2, desired: latest[2] ? 0 : 1});
+        else update();
+      } else {
+        update({index: 1, desired: latest[1] ? 0 : 1});
+      }
+    };
+    power.oncontextmenu = event => event.preventDefault();
+    // Keyboard and assistive activation remain a normal power toggle.
+    // Do not let a pointer-generated click toggle power after a long press.
+    power.onclick = event => {
+      if (!power.disabled && !press && event.detail === 0 && Date.now() >= suppressClickUntil)
+        update({index: 1, desired: latest[1] ? 0 : 1});
     };
 
     return {feed, stop, read: () => update()};
@@ -2364,6 +2410,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.39.1"></script><script src="starlink.js?v=2.39.1"></script><script src="offline.js?v=2.39.1"></script></body>
+</script><script src="expedition.js?v=2.40"></script><script src="starlink.js?v=2.40"></script><script src="offline.js?v=2.40"></script></body>
 </html>
 
