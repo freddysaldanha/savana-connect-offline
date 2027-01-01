@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.41</title>
+  <title>Savana Connect 2.42</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -474,8 +474,11 @@ body .panel .console-strip .vehicle-devices{border-left:1px solid #405344;displa
 body .panel .console-strip .vehicle-devices .card{grid-column:1;margin:0;padding:.45rem .75rem;background:transparent;border:0;border-radius:0;min-width:0;box-shadow:none;align-self:stretch}
 body .panel .console-strip .vehicle-devices .card+.card{border-top:1px solid #354a39}
 body .panel .vehicle-devices .metric,body .panel .vehicle-devices .power,body .panel .vehicle-devices [data-output]{background:#101d15;border-color:#344839}
-.charger-values{display:flex;flex-wrap:wrap;gap:.25rem 1rem;color:#afc1b2;font-size:.78rem}
-.charger-values b{color:#f0f4ec;margin-left:.3rem}
+.charger-values{display:grid;grid-template-columns:1.25fr .8fr 1.1fr;gap:.35rem;align-items:center;color:#afc1b2;font-size:.78rem}
+.charger-values span{min-width:0;text-align:left;line-height:1.15}
+.charger-values b{display:block;color:#f0f4ec;font-size:1rem;margin-top:.15rem;white-space:nowrap}
+body .panel .charger-values button:disabled{min-height:clamp(56px,9vh,76px);padding:.2rem;background:#353c44;color:#e8edf1;border:1px dashed #a3abb4;opacity:1;line-height:1.12;font-size:.78rem;cursor:default}
+.charger-values button small{display:block;font-size:.69rem;font-weight:400;margin-top:.1rem}
 .connection-settings{display:grid;gap:.35rem;margin:.65rem 0}
 .connection-settings>div{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.35rem;border-bottom:1px solid #344839}
 .connection-settings .connection{display:flex;align-items:center;gap:.35rem}
@@ -590,7 +593,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.41</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.42</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -673,7 +676,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       </section>
       <section class="card charger" data-device="charger" aria-labelledby="charger-title">
         <div class="card-head"><h2 id="charger-title">Charger 1</h2><div class="connection"><p role="status">Aguardando Bluetooth</p><button type="button" data-scan disabled>Conectar</button><button type="button" data-disconnect hidden>Desconectar</button></div></div>
-        <div class="charger-values" data-telemetry><span>Tensão do veículo <b data-reading="input">—</b></span><span>Potência de saída <b data-reading="power">—</b></span></div>
+        <div class="charger-values" data-telemetry><span>Tensão do veículo <b data-reading="input">—</b></span><span>Saída <b data-reading="power">—</b></span><button type="button" disabled aria-label="Controle de carga indisponível. Estado não confirmado.">Carga<small>Estado não confirmado</small></button></div>
       </section><section class="card starlink" aria-labelledby="starlink-title">
         <div class="card-head">
           <h2 id="starlink-title">Starlink</h2>
@@ -747,7 +750,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
       <details id="ble-history">
-        <summary>Histórico Bluetooth · 2.41</summary>
+        <summary>Histórico Bluetooth · 2.42</summary>
         <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
         <button type="button" id="ble-save">Exportar JSON</button>
         <button type="button" id="ble-view">Atualizar texto</button>
@@ -780,7 +783,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         function record(key, state, phase, error, delayMs = null) {
           try {
             const now = Date.now();
-            rows.push({utc:new Date(now).toISOString(), version:'2.41', device:labels[key],
+            rows.push({utc:new Date(now).toISOString(), version:'2.42', device:labels[key],
               state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
               lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
               visibility:document.visibilityState, online:navigator.onLine});
@@ -2576,6 +2579,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.41"></script><script src="starlink.js?v=2.41"></script><script src="offline.js?v=2.41"></script></body>
+</script><script src="expedition.js?v=2.42"></script><script src="starlink.js?v=2.42"></script><script src="offline.js?v=2.42"></script></body>
 </html>
 
