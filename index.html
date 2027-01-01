@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.40</title>
+  <title>Savana Connect 2.40.1</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -578,7 +578,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40.1</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -734,6 +734,80 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <div class="exp-pair"><input id="exp-key" type="password" autocomplete="off" placeholder="Código da expedição" aria-label="Código de envio da expedição"><button type="button" id="exp-pair">Vincular</button></div>
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
+      <details id="ble-history">
+        <summary>Histórico Bluetooth · 2.40.1</summary>
+        <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
+        <button type="button" id="ble-save">Exportar JSON</button>
+        <button type="button" id="ble-view">Atualizar texto</button>
+        <span id="ble-storage" role="status"></span>
+        <textarea readonly aria-label="Histórico para copiar" rows="9" style="width:100%;box-sizing:border-box"></textarea>
+      </details>
+      <script>
+      const bleHistory = (() => {
+        const storage = 'savana.ble.history.2.40.1';
+        const panel = document.querySelector('#ble-history');
+        const output = panel.querySelector('textarea');
+        const warning = () => panel.querySelector('#ble-storage').textContent = 'Só em memória. Copie antes de fechar.';
+        const labels = {obd:'OBD2', fridge:'Dreiha', ac70p:'AC70P', charger:'Charger 1', app:'Painel'};
+        const validAt = {}, waiting = {}, attempts = {};
+        const errors = new Set(['TimeoutError','NetworkError','NotFoundError','SecurityError',
+          'NotAllowedError','InvalidStateError','NotSupportedError','AbortError','OperationError']);
+        function category(error) {
+          if (!error) return null;
+          if (errors.has(error.name)) return error.name;
+          if (/tempo esgotado|sem resposta/i.test(error.message)) return 'Timeout';
+          if (/recusou/i.test(error.message)) return 'Recusa';
+          if (/inválid|inesperad|fora da faixa/i.test(error.message)) return 'Resposta inválida';
+          return 'Erro';
+        }
+        let rows = [];
+        try {
+          const saved = JSON.parse(localStorage.getItem(storage));
+          if (Array.isArray(saved)) rows = saved.slice(-200);
+        } catch {}
+        function record(key, state, phase, error, delayMs = null) {
+          try {
+            const now = Date.now();
+            rows.push({utc:new Date(now).toISOString(), version:'2.40.1', device:labels[key],
+              state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
+              lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
+              visibility:document.visibilityState, online:navigator.onLine});
+            if (rows.length > 200) rows.shift();
+            try { localStorage.setItem(storage, JSON.stringify(rows)); } catch { warning(); }
+          } catch {} // Diagnostics must never interrupt a session.
+        }
+        function valid(key) {
+          validAt[key] = Date.now();
+          if (waiting[key]) record(key, 'válida', 'leitura');
+          waiting[key] = false;
+        }
+        function view() {
+          output.value = rows.slice().reverse().map(row => JSON.stringify(row)).join('\n');
+          output.scrollTop = 0;
+        }
+        panel.ontoggle = () => { if (panel.open) view(); };
+        panel.querySelector('#ble-view').onclick = view;
+        panel.querySelector('#ble-save').onclick = () => {
+          view();
+          output.select();
+          const link = document.createElement('a');
+          link.href = URL.createObjectURL(new Blob([JSON.stringify(rows)], {type:'application/json'}));
+          link.download = 'savana-ble.json';
+          link.click();
+          setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+        };
+        for (const event of ['online','offline','pageshow','pagehide','focus'])
+          window.addEventListener(event, () => record('app', event, 'janela'));
+        for (const event of ['visibilitychange','freeze','resume'])
+          document.addEventListener(event, () => record('app', event, 'página'));
+        const rpm = document.querySelector('[data-car="rpm"]');
+        if (rpm) new MutationObserver(() => {
+          if (/\d/.test(rpm.textContent)) valid('obd');
+        }).observe(rpm, {childList:true});
+        record('app','início','página');
+        return {record, valid, attempts, waiting};
+      })();
+      </script>
       <ul id="diagnostics"><li id="startup">Aguardando o início do Bluetooth.</li></ul>
       <details open data-log="obd"><summary>OBD2 da Savana</summary>
         <button type="button" data-record-obd disabled>Iniciar gravação</button>
@@ -1062,6 +1136,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         const values = await snapshot(sessionKey);
         if (stopped) return;
         consecutiveReadFailures = 0;
+        bleHistory.valid(charger ? 'charger' : 'ac70p');
         latest = values;
         updatedAt = Date.now();
         for (const [name, value] of Object.entries(values)) fields[name].textContent = value;
@@ -1076,6 +1151,10 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         timer = setTimeout(() => poll().catch(fail), 4200);
       } catch (error) {
         if (stopped) return;
+        const key = charger ? 'charger' : 'ac70p';
+        bleHistory.waiting[key] = true;
+        bleHistory.record(key, 'falha', action ? 'controle' : 'leitura', error,
+          charger || action || consecutiveReadFailures >= 2 ? null : 3000 * (consecutiveReadFailures + 1));
         // Never repeat an output-control command; retry telemetry reads only.
         if (charger || action || ++consecutiveReadFailures >= 3) throw error;
         latest = undefined;
@@ -1098,6 +1177,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 
     function fail(error) {
       if (stopped) return;
+      if (!sessionKey) bleHistory.record(charger ? 'charger' : 'ac70p', 'falha', 'sessão', error);
       stop();
       show('Falha na leitura · reconecte');
       report(error.message);
@@ -1267,6 +1347,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
           }
         }
         if (stopped) return;
+        bleHistory.valid('fridge');
         render(state);
         status.textContent = !action ? 'Conectada' : confirmed ? 'Ajuste confirmado' : 'Ajuste não confirmado';
         if (action) report(status.textContent);
@@ -1275,6 +1356,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         if (!stopped) {
           stop();
           status.textContent = 'Falha na leitura · reconecte';
+          bleHistory.record('fridge', 'falha', action ? 'controle' : 'leitura', error);
           report('Dreiha · ' + error.message);
           recover?.();
         }
@@ -1520,6 +1602,8 @@ render();
       clearTimeout(retry);
       retry = undefined;
       if (!remembered || document.hidden || capturePause) return;
+      bleHistory.record(key, delay === 1800 ? 'aguardando' : 'agendada',
+        delay === 1800 ? 'outra conexão' : 'reconexão', null, delay);
       retry = setTimeout(() => {
         retry = undefined;
         if (device || !remembered || capturePause) return;
@@ -1539,6 +1623,7 @@ render();
     }
 
     function onDisconnected() {
+      bleHistory.record(key, 'queda', established ? 'GATT' : 'conexão');
       const reconnect = established;
       if (!reconnect && currentAttempt) {
         currentAttempt.cancel(new Error('O aparelho se desconectou durante a conexão.'));
@@ -1562,6 +1647,7 @@ render();
       }
       if (established && device && (!device.gatt?.connected || now - lastNotificationAt > (key === 'ac70p' ? 60000 : staleLimit))) {
         report(log, 'Sessão Bluetooth sem resposta; reiniciando apenas este aparelho.');
+        bleHistory.record(key, 'reinício', device.gatt?.connected ? 'sem notificações' : 'GATT inativo');
         lastGattError = 'Sessão sem resposta';
         releaseDevice();
         status.textContent = 'Reconectando…';
@@ -1619,6 +1705,8 @@ render();
       if (!supported || connecting || device || capturePause) return;
       clearTimeout(retry);
       retry = undefined;
+      bleHistory.attempts[key] = attempts;
+      bleHistory.record(key, previous ? 'reconectando' : 'manual', 'início');
       setConnecting(true);
       let cancel;
       const cancellation = new Promise((_, reject) => { cancel = reject; });
@@ -1634,6 +1722,7 @@ render();
       }
       notificationCount = 0;
       notificationLine = undefined;
+      let signalSearch = false;
       let step = 'busca Bluetooth';
       status.textContent = previous ? 'Reconectando…' : 'Buscando ' + name + '…';
 
@@ -1652,7 +1741,11 @@ render();
           throw new Error('Selecione ' + name + ' na lista do Bluefy.');
         }
 
-        if (previous && lastGattError) await stage(() => waitForAdvertisement(selected), 'Busca de sinal', 4500);
+        if (previous && lastGattError) {
+          signalSearch = true;
+          await stage(() => waitForAdvertisement(selected), 'Busca de sinal', 4500);
+          signalSearch = false;
+        }
         device = selected;
         activeDevices.add(selected.id);
         report(log, 'Dispositivo selecionado para ' + name + ': ' + (advertisedName || 'sem nome anunciado'));
@@ -1679,6 +1772,7 @@ render();
         if (device !== selected) throw new Error('O aparelho se desconectou.');
         const session = createSession(card, writer, message => report(log, message), () => {
           if (telemetry !== session || !established) return;
+          bleHistory.record(key, 'reinício', 'sessão');
           if (Date.now() - connectedAt > (key === 'ac70p' ? 90000 : 30000)) attempts = 0;
           releaseDevice();
           status.textContent = 'Reconectando…';
@@ -1691,6 +1785,8 @@ render();
         await stage(() => notify.startNotifications(), 'Notificações Bluetooth');
 
         if (!server.connected || device !== selected) throw new Error('O aparelho se desconectou.');
+        bleHistory.waiting[key] = true;
+        bleHistory.record(key, 'conectado', step);
         established = true;
         connectedAt = Date.now();
         lastNotificationAt = connectedAt;
@@ -1701,6 +1797,7 @@ render();
         disconnect.hidden = false;
         telemetry.read();
       } catch (error) {
+        bleHistory.record(key, 'falha', signalSearch ? 'busca de sinal' : step, error);
         failed = true;
         releaseDevice();
         const detail = step + ' · ' + (error?.name || 'Erro') + ': ' + (error?.message || String(error));
@@ -1760,6 +1857,7 @@ render();
 
     disconnect.addEventListener('click', () => {
       clearTimeout(retry);
+      bleHistory.record(key, 'desligado', 'manual');
       remember(undefined);
       releaseDevice();
       if (key === 'obd') window.SavanaEngine.reset();
@@ -1772,6 +1870,7 @@ render();
       // Keep the saved pairing for when the user returns to the dashboard.
       window.SavanaPauseObdForCapture = () => {
         if (currentAttempt || connecting) return false;
+        bleHistory.record(key, 'pausa', 'captura');
         capturePause = true;
         clearTimeout(retry); retry = undefined;
         releaseDevice();
@@ -1829,7 +1928,8 @@ render();
       const allowed = await bounded(Promise.resolve().then(() => bluetooth.getDevices()), 4000, 'Autorizações Bluetooth');
       report(diagnostics, 'Autorizações Bluetooth recuperadas: ' + allowed.length);
       cards.forEach(card => card.restore(allowed));
-    } catch {
+    } catch (error) {
+      bleHistory.record('app', 'falha', 'autorizações', error);
       report(diagnostics, 'Não foi possível recuperar as autorizações Bluetooth; nova tentativa automática.');
     } finally {
       authorizationCheck = false;
@@ -1838,6 +1938,8 @@ render();
 
   function resumeBluetooth() {
     if (document.hidden) return;
+    const gap = Date.now() - lastHeartbeat;
+    if (gap > 20000) bleHistory.record('app', 'intervalo', 'retorno', null, gap);
     lastHeartbeat = Date.now();
     cards.forEach(card => card.resume(true));
     restorePermissions(true);
@@ -1851,6 +1953,7 @@ render();
     if (document.hidden) return;
     const now = Date.now();
     const resumed = now - lastHeartbeat > 20000;
+    if (resumed) bleHistory.record('app', 'intervalo', 'timer', null, now - lastHeartbeat);
     lastHeartbeat = now;
     cards.forEach(card => card.resume(resumed));
     restorePermissions(resumed);
@@ -2410,6 +2513,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.40"></script><script src="starlink.js?v=2.40"></script><script src="offline.js?v=2.40"></script></body>
+</script><script src="expedition.js?v=2.40.1"></script><script src="starlink.js?v=2.40.1"></script><script src="offline.js?v=2.40.1"></script></body>
 </html>
 
