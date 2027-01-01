@@ -1,14 +1,14 @@
 'use strict';
 // Change RELEASE and the versioned asset URLs for each future deployment.
 // Cache the complete static shell before replacing the previously working version.
-const RELEASE = '2.40.1-ble-log';
+const RELEASE = '2.40.2-ble-resume';
 const PREFIX = 'savana-connect-shell-';
 const CACHE = PREFIX + RELEASE;
 const BASE = new URL(self.registration.scope);
 const files = [
   './', 'index.html', 'Diagnostico.html', 'Captura.html', 'Instrumentos.html',
   'Temperatura.html', 'Savana239.html', 'TesteTPMS.html', 'captura.js', 'captura.js?v=2.23',
-  'expedition.js?v=2.40.1', 'starlink.js?v=2.40.1', 'offline.js?v=2.40.1',
+  'expedition.js?v=2.40.2', 'starlink.js?v=2.40.2', 'offline.js?v=2.40.2',
   'manifest.webmanifest'
 ];
 const urls = files.map(path => new URL(path, BASE).href);

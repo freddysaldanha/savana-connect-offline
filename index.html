@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.40.1</title>
+  <title>Savana Connect 2.40.2</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -574,11 +574,20 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
   body.fit-visible-panel { overflow-x: hidden; }
   body.fit-visible-panel main.panel { position: absolute; top: 0; left: 0; transform-origin: top left; }
 }
-</style></head>
+[data-device][data-stale] { position: relative; }
+[data-device][data-stale]::after {
+  content: "Dados antigos";
+  position: absolute; top: 2px; right: 4px; z-index: 3;
+  padding: .15rem .4rem; background: #542c00; color: #ffebba;
+  border: 1px solid #ffbe55; border-radius: 5px; font-size: 12px;
+  pointer-events: none;
+}
+</style>
+</head>
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40.1</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40.2</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -735,7 +744,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
       <details id="ble-history">
-        <summary>Histórico Bluetooth · 2.40.1</summary>
+        <summary>Histórico Bluetooth · 2.40.2</summary>
         <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
         <button type="button" id="ble-save">Exportar JSON</button>
         <button type="button" id="ble-view">Atualizar texto</button>
@@ -768,7 +777,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         function record(key, state, phase, error, delayMs = null) {
           try {
             const now = Date.now();
-            rows.push({utc:new Date(now).toISOString(), version:'2.40.1', device:labels[key],
+            rows.push({utc:new Date(now).toISOString(), version:'2.40.2', device:labels[key],
               state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
               lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
               visibility:document.visibilityState, online:navigator.onLine});
@@ -777,6 +786,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
           } catch {} // Diagnostics must never interrupt a session.
         }
         function valid(key) {
+          if (waiting[key]) document.querySelector('[data-device="'+key+'"]')?.removeAttribute('data-stale');
           validAt[key] = Date.now();
           if (waiting[key]) record(key, 'válida', 'leitura');
           waiting[key] = false;
@@ -805,7 +815,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
           if (/\d/.test(rpm.textContent)) valid('obd');
         }).observe(rpm, {childList:true});
         record('app','início','página');
-        return {record, valid, attempts, waiting};
+        return {record, valid, attempts, waiting, validAt};
       })();
       </script>
       <ul id="diagnostics"><li id="startup">Aguardando o início do Bluetooth.</li></ul>
@@ -1554,6 +1564,7 @@ render();
     let advertisementUnavailable = false;
     let connectedAt;
     let lastNotificationAt = 0;
+    let graceUntil = 0;
     let currentAttempt;
     let missingAuthorizationReported = false;
     let capturePause = false;
@@ -1564,6 +1575,7 @@ render();
 
     function onNotification(event) {
       lastNotificationAt = Date.now();
+      graceUntil = 0;
       telemetry?.feed(event.target.value);
       notificationCount += 1;
       if (!notificationLine) notificationLine = report(log, '');
@@ -1572,6 +1584,8 @@ render();
 
     function releaseDevice() {
       established = false;
+      graceUntil = 0;
+      card.removeAttribute('data-stale');
       telemetry?.stop();
       telemetry = undefined;
       notifications?.removeEventListener('characteristicvaluechanged', onNotification);
@@ -1636,7 +1650,7 @@ render();
       if (reconnect) scheduleReconnect(retryDelay());
     }
 
-    function resume(force = false) {
+    function resume(afterGap = false) {
       if (document.hidden || capturePause) return;
       const now = Date.now();
       if (currentAttempt) {
@@ -1645,7 +1659,23 @@ render();
         }
         return;
       }
-      if (established && device && (!device.gatt?.connected || now - lastNotificationAt > (key === 'ac70p' ? 60000 : staleLimit))) {
+      // A suspended page cannot receive timer callbacks reliably. Give the
+      // existing poll a chance to report before discarding a live GATT link.
+      const silent = now - lastNotificationAt > (key === 'ac70p' ? 60000 : staleLimit);
+      if (established && device?.gatt?.connected) {
+        const validAt = bleHistory.validAt[key];
+        if (validAt >= connectedAt && now - validAt > 12000 && !card.hasAttribute('data-stale')) {
+          card.setAttribute('data-stale', '');
+          bleHistory.waiting[key] = true;
+          bleHistory.record(key, 'dados antigos', 'leitura');
+        }
+        if (afterGap && silent && !graceUntil) {
+          graceUntil = now + 10000;
+          bleHistory.record(key, 'aguardando', 'retomada', null, 10000);
+        }
+        if (!silent || now < graceUntil) return;
+      }
+      if (established && device) {
         report(log, 'Sessão Bluetooth sem resposta; reiniciando apenas este aparelho.');
         bleHistory.record(key, 'reinício', device.gatt?.connected ? 'sem notificações' : 'GATT inativo');
         lastGattError = 'Sessão sem resposta';
@@ -1653,7 +1683,7 @@ render();
         status.textContent = 'Reconectando…';
         attempts = 0;
         scheduleReconnect(key === 'ac70p' ? retryDelay() : 200);
-      } else if (remembered && !device && ((force && key !== 'ac70p') || retry === undefined)) {
+      } else if (remembered && !device && retry === undefined) {
         scheduleReconnect(200);
       }
     }
@@ -1920,7 +1950,8 @@ render();
   async function restorePermissions(force = false) {
     if (!supported || typeof bluetooth.getDevices !== 'function' || document.hidden || authorizationCheck) return;
     const now = Date.now();
-    if (!force && (!cards.some(card => card.needsAuthorization()) || now - lastAuthorizationCheck < 20000)) return;
+    if (!cards.some(card => card.needsAuthorization())) return;
+    if (!force && now - lastAuthorizationCheck < 20000) return;
     if (force && now - lastAuthorizationCheck < 1000) return;
     authorizationCheck = true;
     lastAuthorizationCheck = now;
@@ -1941,7 +1972,7 @@ render();
     const gap = Date.now() - lastHeartbeat;
     if (gap > 20000) bleHistory.record('app', 'intervalo', 'retorno', null, gap);
     lastHeartbeat = Date.now();
-    cards.forEach(card => card.resume(true));
+    cards.forEach(card => card.resume(gap > 20000));
     restorePermissions(true);
   }
 
@@ -2513,6 +2544,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.40.1"></script><script src="starlink.js?v=2.40.1"></script><script src="offline.js?v=2.40.1"></script></body>
+</script><script src="expedition.js?v=2.40.2"></script><script src="starlink.js?v=2.40.2"></script><script src="offline.js?v=2.40.2"></script></body>
 </html>
 
