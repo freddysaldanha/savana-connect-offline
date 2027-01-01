@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.41</title>
+  <title>Savana Connect 2.42</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -474,8 +474,13 @@ body .panel .console-strip .vehicle-devices{border-left:1px solid #405344;displa
 body .panel .console-strip .vehicle-devices .card{grid-column:1;margin:0;padding:.45rem .75rem;background:transparent;border:0;border-radius:0;min-width:0;box-shadow:none;align-self:stretch}
 body .panel .console-strip .vehicle-devices .card+.card{border-top:1px solid #354a39}
 body .panel .vehicle-devices .metric,body .panel .vehicle-devices .power,body .panel .vehicle-devices [data-output]{background:#101d15;border-color:#344839}
-.charger-values{display:flex;flex-wrap:wrap;gap:.25rem 1rem;color:#afc1b2;font-size:.78rem}
-.charger-values b{color:#f0f4ec;margin-left:.3rem}
+.charger-values{display:grid;grid-template-columns:1.25fr .8fr 1.1fr;gap:.35rem;align-items:center;color:#afc1b2;font-size:.78rem}
+.charger-values span{min-width:0;text-align:left;line-height:1.15}
+.charger-values b{display:block;color:#f0f4ec;font-size:1rem;margin-top:.15rem;white-space:nowrap}
+body .panel .charger-values button[data-charger-switch]{min-height:clamp(56px,9vh,76px);padding:.2rem;background:#353c44;color:#e8edf1;border:1px dashed #a3abb4;opacity:1;line-height:1.12;font-size:.78rem;cursor:default}
+body .panel .charger-values button[aria-pressed]{background:#19231e;border:1px solid #819488;color:white;cursor:pointer}
+body .panel .charger-values button[aria-pressed="true"]{background:#207d3c}
+.charger-values button small{display:block;font-size:.69rem;font-weight:400;margin-top:.1rem}
 .connection-settings{display:grid;gap:.35rem;margin:.65rem 0}
 .connection-settings>div{display:flex;justify-content:space-between;align-items:center;gap:.4rem;padding:.35rem;border-bottom:1px solid #344839}
 .connection-settings .connection{display:flex;align-items:center;gap:.35rem}
@@ -590,7 +595,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.41</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.42</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -673,7 +678,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       </section>
       <section class="card charger" data-device="charger" aria-labelledby="charger-title">
         <div class="card-head"><h2 id="charger-title">Charger 1</h2><div class="connection"><p role="status">Aguardando Bluetooth</p><button type="button" data-scan disabled>Conectar</button><button type="button" data-disconnect hidden>Desconectar</button></div></div>
-        <div class="charger-values" data-telemetry><span>Tensão do veículo <b data-reading="input">—</b></span><span>Potência de saída <b data-reading="power">—</b></span></div>
+        <div class="charger-values" data-telemetry><span>Tensão do veículo <b data-reading="input">—</b></span><span>Saída <b data-reading="power">—</b></span><button type="button" disabled data-charger-switch>Carga<small>Indisponível</small></button></div>
       </section><section class="card starlink" aria-labelledby="starlink-title">
         <div class="card-head">
           <h2 id="starlink-title">Starlink</h2>
@@ -747,7 +752,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
       <details id="ble-history">
-        <summary>Histórico Bluetooth · 2.41</summary>
+        <summary>Histórico Bluetooth · 2.42</summary>
         <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
         <button type="button" id="ble-save">Exportar JSON</button>
         <button type="button" id="ble-view">Atualizar texto</button>
@@ -780,7 +785,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         function record(key, state, phase, error, delayMs = null) {
           try {
             const now = Date.now();
-            rows.push({utc:new Date(now).toISOString(), version:'2.41', device:labels[key],
+            rows.push({utc:new Date(now).toISOString(), version:'2.42', device:labels[key],
               state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
               lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
               visibility:document.visibilityState, online:navigator.onLine});
@@ -956,7 +961,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
     return new Uint8Array(plain).slice(0, length);
   }
 
-  function start(card, writer, report, recover, charger = false) {
+  function start(card, writer, report, recover, charger = false, chargerLive = () => false) {
     const view = card.querySelector('[data-telemetry]');
     const status = card.querySelector('[role="status"]');
     const fields = Object.fromEntries(Array.from(view.querySelectorAll('[data-reading]'),
@@ -1002,6 +1007,10 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       stopped = true;
       clearTimeout(timer);
       if (pending) pending.finish(new Error('Conexão encerrada.'));
+      if (charge) {
+        charge.onclick = null;
+        displayCharge(undefined);
+      }
       invalidateReadings();
       latest = undefined;
       refreshControls();
@@ -1086,10 +1095,99 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       return aesKey(shared);
     }
 
-    async function exchangeRegister(key, address, value, func) {
+    // Charger 1 only. Reference: xcygnus764/Bluetti-Tab5@6509168, bluetti_ble.cpp.
+    // 15600 contains independent two-bit output and silent settings.
+    const charge = charger && card.querySelector('[data-charger-switch]');
+    let stateWord, stateTime, expiry, nextCheck = 0;
+    function displayCharge(word, note = 'Indisponível') {
+      clearTimeout(expiry);
+      stateWord = word;
+      stateTime = Date.now();
+      const known = word !== undefined;
+      if (known) {
+        charge.setAttribute('aria-pressed', String((word & 3) === 1));
+        note = (word & 3) === 1 ? 'Ativada' : 'Desativada';
+        expiry = setTimeout(() => displayCharge(undefined), 12000);
+      } else charge.removeAttribute('aria-pressed');
+      charge.querySelector('small').textContent = note;
+      charge.disabled = !known || busy || stopped;
+    }
+
+    async function readSetting() {
+      const [word] = await registers(sessionKey, 15600, 1);
+      if (![1,2].includes(word & 3) || ![1,2].includes((word >> 2) & 3))
+        throw new Error('Estado inválido do Charger 1.');
+      return word;
+    }
+
+    function freshCharge() {
+      const now = Date.now();
+      return !stopped && !document.hidden && chargerLive() && latest && latest.input !== '—' &&
+        !card.hasAttribute('data-stale') && now >= updatedAt && now - updatedAt < 12000 &&
+        now >= stateTime && now - stateTime < 12000;
+    }
+
+    async function checkCharge() {
+      if (latest.input === '—' || !chargerLive()) return displayCharge(undefined);
+      if (Date.now() < nextCheck || document.hidden) return displayCharge(undefined);
+      try {
+        const word = await readSetting();
+        if (!stopped) displayCharge(chargerLive() && !document.hidden && Date.now() - updatedAt < 12000 ? word : undefined);
+      } catch (error) {
+        if (stopped) return;
+        buffer = new Uint8Array(0);
+        displayCharge(undefined);
+        // An optional register must not break the normal voltage/power poll.
+        nextCheck = error.modbusException ? Infinity : Date.now() + 60000;
+        bleHistory.record('charger', 'indisponível', 'estado de carga', error);
+      }
+    }
+
+    if (charge) charge.onclick = async () => {
+      if (charge.disabled || busy || stopped || stateWord === undefined) return;
+      if (!freshCharge()) return displayCharge(undefined);
+      const previous = stateWord;
+      const clicked = Date.now();
+      const allowed = () => stateWord === previous && freshCharge() && Date.now() >= clicked && Date.now() - clicked < 6000;
+      busy = true;
+      clearTimeout(timer);
+      charge.disabled = true;
+      charge.removeAttribute('aria-pressed');
+      charge.querySelector('small').textContent = 'Verificando…';
+      try {
+        const current = await readSetting();
+        if (!allowed() || current !== previous) throw new Error('Estado alterado.');
+        const target = (current & ~3) | ((current & 3) === 1 ? 2 : 1);
+        await exchangeRegister(sessionKey, 15600, target, 6, allowed);
+        if (stopped) return;
+        const confirmed = await readSetting();
+        if (stopped) return;
+        if (confirmed !== target || !freshCharge()) throw new Error('Sem confirmação.');
+        busy = false;
+        displayCharge(confirmed);
+        show('Carga confirmada');
+        report(status.textContent);
+      } catch (error) {
+        if (stopped) return;
+        buffer = new Uint8Array(0);
+        displayCharge(undefined, 'Não confirmada');
+        show('Carga não confirmada');
+        report(status.textContent);
+        bleHistory.record('charger', 'falha', 'controle de carga', error);
+      } finally {
+        busy = false;
+        if (!stopped) timer = setTimeout(() => poll().catch(fail), 4200);
+      }
+    };
+
+    async function exchangeRegister(key, address, value, func, guard) {
       const request = Uint8Array.of(1, func, address >> 8, address & 255, value >> 8, value & 255);
       const checksum = crc(request);
-      await send(await wrap(join(request, [checksum & 255, checksum >> 8]), key));
+      const packet = await wrap(join(request, [checksum & 255, checksum >> 8]), key);
+      if (guard && !guard()) throw new Error('Leitura expirada.');
+      // A delayed optional reply must not become the next poll’s response.
+      if (charger && address === 15510) buffer = new Uint8Array(0);
+      await send(packet);
       const reply = await unwrap(await receive(true), key);
       const last = reply.length - 2;
       if (reply.length < 5 || reply[0] !== 1 ||
@@ -1151,6 +1249,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       clearTimeout(timer);
       busy = true;
       refreshControls();
+      if (charge) charge.disabled = true;
       try {
         if (action) {
           show('Confirmando saída…');
@@ -1170,6 +1269,10 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         updatedAt = Date.now();
         for (const [name, value] of Object.entries(values)) fields[name].textContent = value;
         if (chargeBar) chargeBar.value = parseInt(values.percent, 10);
+        if (charge) {
+          await checkCharge();
+          if (stopped) return;
+        }
         if (action) {
           const confirmed = (values[action.output] === 'Ligada') === action.on;
           show(confirmed ? 'Saída confirmada' : 'Saída não confirmada');
@@ -1199,6 +1302,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         }, 3000 * consecutiveReadFailures);
       } finally {
         busy = false;
+        if (charge) charge.disabled = stopped || stateWord === undefined || !freshCharge();
         refreshControls();
       }
     }
@@ -1826,7 +1930,8 @@ render();
           releaseDevice();
           status.textContent = 'Reconectando…';
           scheduleReconnect(retryDelay());
-        });
+        }, () => established && device === selected && selected.gatt?.connected &&
+          /^CHARGER[ -]?1(?:$|[^0-9])/i.test(advertisedName || ''));
         telemetry = session;
         step = 'notificações Bluetooth';
         notifications = notify;
@@ -1952,7 +2057,7 @@ render();
   setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', prefixes: ['AC70P', 'BLUETTI', 'Bluetti'], namePattern: /AC70P/i,
     createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover)});
   setupDevice('charger', {...bluetti, name:'Charger 1', prefixes:['CHARGER','Charger','charger'], namePattern:/^CHARGER[ -]?1/i,
-    createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover, true)});
+    createSession: (card, writer, report, recover, live) => window.CanopyAC70P(card, writer, report, recover, true, live)});
   setupDevice('fridge', {name: 'Geladeira Dreiha', prefixes: ['A1-', 'A1 ', 'Dreiha', 'Dreika', 'Alpicool'], namePattern: /Dreiha|Dreika|^A1[- ]|Alpicool/i,
     service: uuid('1234'), notifyId: uuid('1236'), writeId: uuid('1235'), createSession: window.CanopyFridge});
 
@@ -2576,6 +2681,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.41"></script><script src="starlink.js?v=2.41"></script><script src="offline.js?v=2.41"></script></body>
+</script><script src="expedition.js?v=2.42"></script><script src="starlink.js?v=2.42"></script><script src="offline.js?v=2.42"></script></body>
 </html>
 
