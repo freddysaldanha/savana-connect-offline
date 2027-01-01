@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.40.2</title>
+  <title>Savana Connect 2.41</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -574,7 +574,10 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
   body.fit-visible-panel { overflow-x: hidden; }
   body.fit-visible-panel main.panel { position: absolute; top: 0; left: 0; transform-origin: top left; }
 }
+/* Historical text stays outside the live reading observed by expedition.js. */
+.battery[data-stale] [data-last-reading]:empty::before { content: attr(data-last-reading); }
 [data-device][data-stale] { position: relative; }
+.engine[data-empty][data-stale]::after { display: none; }
 [data-device][data-stale]::after {
   content: "Dados antigos";
   position: absolute; top: 2px; right: 4px; z-index: 3;
@@ -587,7 +590,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.40.2</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.41</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -744,7 +747,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
       <details id="ble-history">
-        <summary>Histórico Bluetooth · 2.40.2</summary>
+        <summary>Histórico Bluetooth · 2.41</summary>
         <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
         <button type="button" id="ble-save">Exportar JSON</button>
         <button type="button" id="ble-view">Atualizar texto</button>
@@ -777,7 +780,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         function record(key, state, phase, error, delayMs = null) {
           try {
             const now = Date.now();
-            rows.push({utc:new Date(now).toISOString(), version:'2.40.2', device:labels[key],
+            rows.push({utc:new Date(now).toISOString(), version:'2.41', device:labels[key],
               state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
               lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
               visibility:document.visibilityState, online:navigator.onLine});
@@ -982,13 +985,25 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       });
     }
 
+    function invalidateReadings() {
+      for (const field of Object.values(fields)) {
+        if (!charger && !field.hidden && field.textContent && field.textContent !== '—') {
+          field.dataset.lastReading = field.textContent;
+        }
+        // Empty live text invalidates the expedition observer even on a retry.
+        field.textContent = field.hasAttribute('data-last-reading') ? '' : '—';
+      }
+      if (!charger && fields.percent.hasAttribute('data-last-reading')) {
+        card.setAttribute('data-stale', '');
+      } else if (chargeBar) chargeBar.value = 0;
+    }
+
     function stop() {
       stopped = true;
       clearTimeout(timer);
       if (pending) pending.finish(new Error('Conexão encerrada.'));
-      for (const key of Object.keys(fields)) fields[key].textContent = '—';
+      invalidateReadings();
       latest = undefined;
-      if (chargeBar) chargeBar.value = 0;
       refreshControls();
     }
 
@@ -1147,6 +1162,10 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         if (stopped) return;
         consecutiveReadFailures = 0;
         bleHistory.valid(charger ? 'charger' : 'ac70p');
+        if (!charger && fields.percent.hasAttribute('data-last-reading')) {
+          for (const field of Object.values(fields)) field.removeAttribute('data-last-reading');
+          card.removeAttribute('data-stale');
+        }
         latest = values;
         updatedAt = Date.now();
         for (const [name, value] of Object.entries(values)) fields[name].textContent = value;
@@ -1169,8 +1188,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         if (charger || action || ++consecutiveReadFailures >= 3) throw error;
         latest = undefined;
         updatedAt = 0;
-        for (const key of Object.keys(fields)) fields[key].textContent = '—';
-        if (chargeBar) chargeBar.value = 0;
+        invalidateReadings();
         buffer = new Uint8Array(0);
         show('Leitura temporariamente indisponível · tentando novamente');
         report('AC70P: falha de leitura ' + consecutiveReadFailures + '/3: ' + error.message);
@@ -1483,6 +1501,7 @@ function render(v={}) {
     load:number(v.load,'%'),
   };
   for (const [id,value] of Object.entries(values)) car.querySelector('[data-car="'+id+'"]').textContent = value;
+  car.toggleAttribute("data-empty", Object.values(values).every(value => value === "—"));
   car.querySelector('[data-car="lockup"]').dataset.active=v.lockup===1?'true':v.lockup===0?'false':'';
   car.querySelector('[data-car="rpmSource"]').dataset.fallback=v.slipSource==='ECM'?'true':'false';
   const maximum = Math.max(3000,Math.ceil(Math.max(v.slipMotorRpm||0,v.shaft||0)/500)*500);
@@ -1585,7 +1604,7 @@ render();
     function releaseDevice() {
       established = false;
       graceUntil = 0;
-      card.removeAttribute('data-stale');
+      if (key !== 'ac70p') card.removeAttribute('data-stale');
       telemetry?.stop();
       telemetry = undefined;
       notifications?.removeEventListener('characteristicvaluechanged', onNotification);
@@ -1877,7 +1896,19 @@ render();
       if (remembered) scheduleReconnect(200);
     }
 
+    // A manual selection may refer to a different battery.
+    function forgetBatteryDisplay() {
+      if (key !== 'ac70p') return;
+      for (const field of card.querySelectorAll('[data-last-reading]')) {
+        field.removeAttribute('data-last-reading');
+        field.textContent = '—';
+      }
+      card.removeAttribute('data-stale');
+      card.querySelector('[data-charge]').value = 0;
+    }
+
     scan.addEventListener('click', () => {
+      forgetBatteryDisplay();
       if (key === 'obd') window.SavanaEngine.reset();
       attempts = 0;
       lastGattError = undefined;
@@ -1890,6 +1921,7 @@ render();
       bleHistory.record(key, 'desligado', 'manual');
       remember(undefined);
       releaseDevice();
+      forgetBatteryDisplay();
       if (key === 'obd') window.SavanaEngine.reset();
       status.textContent = 'Desconectado';
       report(log, 'Desconectado manualmente. A reconexão automática foi desativada para este aparelho.');
@@ -2544,6 +2576,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.40.2"></script><script src="starlink.js?v=2.40.2"></script><script src="offline.js?v=2.40.2"></script></body>
+</script><script src="expedition.js?v=2.41"></script><script src="starlink.js?v=2.41"></script><script src="offline.js?v=2.41"></script></body>
 </html>
 
