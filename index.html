@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.42</title>
+  <title>Savana Connect 2.42.1</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -595,7 +595,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.42</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.42.1</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -735,6 +735,13 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" data-offline-apply hidden>Recarregar com atualização</button>
       </details>
       <div class="connection-settings" data-connection-settings></div>
+      <details id="charger-diag">
+        <summary>Charger 1 · diagnóstico</summary>
+        <p>Últimas mudanças de leitura, da mais recente para a mais antiga. Horários UTC. O relatório é local.</p>
+        <textarea readonly rows="6" aria-label="Diagnóstico do Charger 1" style="width:100%;box-sizing:border-box"></textarea>
+        <button type="button">Copiar diagnóstico</button>
+        <span role="status"></span>
+      </details>
       <details><summary>Starlink · diagnóstico</summary>
         <p data-starlink-detail role="status">Aguardando verificação da internet.</p>
         <p class="network-note">Identifica o provedor pelo ASN (IP público), não pelo nome do Wi-Fi. VPN e Retransmissão Privada podem ocultar o provedor. A consulta usa IP.SB e, se necessário, IPinfo.</p>
@@ -752,7 +759,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
       <details id="ble-history">
-        <summary>Histórico Bluetooth · 2.42</summary>
+        <summary>Histórico Bluetooth · 2.42.1</summary>
         <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
         <button type="button" id="ble-save">Exportar JSON</button>
         <button type="button" id="ble-view">Atualizar texto</button>
@@ -785,7 +792,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         function record(key, state, phase, error, delayMs = null) {
           try {
             const now = Date.now();
-            rows.push({utc:new Date(now).toISOString(), version:'2.42', device:labels[key],
+            rows.push({utc:new Date(now).toISOString(), version:'2.42.1', device:labels[key],
               state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
               lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
               visibility:document.visibilityState, online:navigator.onLine});
@@ -822,8 +829,30 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         if (rpm) new MutationObserver(() => {
           if (/\d/.test(rpm.textContent)) valid('obd');
         }).observe(rpm, {childList:true});
+        const diag = document.querySelector('#charger-diag');
+        const summary = diag.querySelector('textarea');
+        function renderDiag() {
+          const events = rows.filter(row => row?.device === 'Charger 1' &&
+            row.version === '2.42.1' && row.state === 'diagnóstico').slice(-5).reverse();
+          summary.value = 'Charger 1 · 2.42.1 · UTC\n' + (events.map(row =>
+            row.utc + ' · ' + row.phase).join('\n') || 'Aguardando leitura.');
+        }
+        diag.ontoggle = () => { if (diag.open) renderDiag(); };
+        diag.querySelector('button').onclick = async () => {
+          renderDiag();
+          summary.select();
+          const feedback = diag.querySelector('[role=status]');
+          try {
+            await navigator.clipboard.writeText(summary.value);
+            feedback.textContent = 'Copiado.';
+          } catch { feedback.textContent = 'Copie o texto selecionado.'; }
+        };
+        function chargerNote(phase) {
+          record('charger', 'diagnóstico', phase);
+          if (diag.open) renderDiag();
+        }
         record('app','início','página');
-        return {record, valid, attempts, waiting, validAt};
+        return {record, valid, attempts, waiting, validAt, chargerNote, category};
       })();
       </script>
       <ul id="diagnostics"><li id="startup">Aguardando o início do Bluetooth.</li></ul>
@@ -1107,15 +1136,38 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       if (known) {
         charge.setAttribute('aria-pressed', String((word & 3) === 1));
         note = (word & 3) === 1 ? 'Ativada' : 'Desativada';
-        expiry = setTimeout(() => displayCharge(undefined), 12000);
+        expiry = setTimeout(() => {
+          note('Estado expirado após 12 s');
+          displayCharge(undefined);
+        }, 12000);
       } else charge.removeAttribute('aria-pressed');
       charge.querySelector('small').textContent = note;
       charge.disabled = !known || busy || stopped;
     }
 
+    // Observe existing reads only. No device names, raw frames or exception text.
+    let lastNote;
+    function note(text) {
+      if (stopped || lastNote === text) return;
+      lastNote = text;
+      try { bleHistory.chargerNote(text); } catch {}
+    }
+    function reason(error) {
+      if (error.replyBytes !== undefined) return 'resposta inesperada · ' + error.replyBytes + ' bytes';
+      return error.modbusException ? 'exceção Modbus ' + error.modbusCode : bleHistory.category(error);
+    }
     async function readSetting() {
-      const [word] = await registers(sessionKey, 15600, 1);
-      if (![1,2].includes(word & 3) || ![1,2].includes((word >> 2) & 3))
+      let word;
+      try { [word] = await registers(sessionKey, 15600, 1); }
+      catch (error) {
+        note('15510 OK · 15600 × 1 · ' + reason(error));
+        throw error;
+      }
+      const output = word & 3, silent = (word >> 2) & 3;
+      const valid = [1,2].includes(output) && [1,2].includes(silent);
+      note('15510 OK · 15600 × 1 = 0x' + word.toString(16).toUpperCase().padStart(4,'0') +
+        ' · saída ' + output + ' · silencioso ' + silent + (valid ? ' · válido' : ' · não reconhecido'));
+      if (!valid)
         throw new Error('Estado inválido do Charger 1.');
       return word;
     }
@@ -1128,11 +1180,22 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
     }
 
     async function checkCharge() {
-      if (latest.input === '—' || !chargerLive()) return displayCharge(undefined);
-      if (Date.now() < nextCheck || document.hidden) return displayCharge(undefined);
+      if (latest.input === '—' || !chargerLive()) {
+        note(latest.input === '—' ? '15510 inválido · 15600 não consultado' :
+          '15510 OK · 15600 não consultado · ' + (chargerLive.reason?.() || 'modelo não confirmado'));
+        return displayCharge(undefined);
+      }
+      if (Date.now() < nextCheck) return displayCharge(undefined);
+      if (document.hidden) {
+        note('15510 OK · 15600 não consultado · página oculta');
+        return displayCharge(undefined);
+      }
       try {
         const word = await readSetting();
-        if (!stopped) displayCharge(chargerLive() && !document.hidden && Date.now() - updatedAt < 12000 ? word : undefined);
+        if (stopped) return;
+        const ready = chargerLive() && !document.hidden && Date.now() - updatedAt < 12000;
+        if (!ready) note('Estado recebido · sessão inativa, oculta ou leitura expirada');
+        displayCharge(ready ? word : undefined);
       } catch (error) {
         if (stopped) return;
         buffer = new Uint8Array(0);
@@ -1197,6 +1260,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       if (reply[1] === (0x80 | func) && reply.length === 5) {
         const error = new Error('A Bluetti recusou a leitura do registrador ' + address + ' (código ' + reply[2] + ').');
         error.modbusException = true;
+        error.modbusCode = reply[2];
         throw error;
       }
       if (func === 6) {
@@ -1207,7 +1271,9 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       }
       const count = value;
       if (reply[1] !== 3 || reply[2] !== count * 2 || reply.length !== count * 2 + 5) {
-        throw new Error('Resposta de leitura inesperada da Bluetti.');
+        const error = new Error('Resposta de leitura inesperada da Bluetti.');
+        error.replyBytes = reply.length;
+        throw error;
       }
       return Array.from({length: count}, (_, i) => word(reply, 3 + 2 * i));
     }
@@ -1284,6 +1350,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
       } catch (error) {
         if (stopped) return;
         const key = charger ? 'charger' : 'ac70p';
+        if (charger) note('15510 × 4 · ' + reason(error) + ' · 15600 não consultado');
         bleHistory.waiting[key] = true;
         // Only telemetry reads can be retried. Never replay a control action.
         const failures = action ? 0 : ++consecutiveReadFailures;
@@ -1312,6 +1379,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 
     function fail(error) {
       if (stopped) return;
+      if (charger && !sessionKey) note('Sessão · ' + reason(error) + ' · 15510 e 15600 não consultados');
       if (!sessionKey) bleHistory.record(charger ? 'charger' : 'ac70p', 'falha', 'sessão', error);
       stop();
       show('Falha na leitura · reconecte');
@@ -1944,6 +2012,11 @@ render();
         const notify = await stage(() => group.getCharacteristic(notifyId), 'Característica de leitura');
         const writer = await stage(() => group.getCharacteristic(writeId), 'Característica de escrita');
         if (device !== selected) throw new Error('O aparelho se desconectou.');
+        const live = () => established && device === selected && selected.gatt?.connected &&
+          /^CHARGER[ -]?1(?:$|[^0-9])/i.test(advertisedName || '');
+        live.reason = () => !established || device !== selected || !selected.gatt?.connected ? 'GATT inativo' :
+          !advertisedName ? 'nome ausente' : /^CHARGER[ -]?1[0-9]/i.test(advertisedName) ?
+            'dígitos após o modelo' : 'modelo não confirmado';
         const session = createSession(card, writer, message => report(log, message), () => {
           if (telemetry !== session || !established) return;
           bleHistory.record(key, 'reinício', 'sessão');
@@ -1951,8 +2024,7 @@ render();
           releaseDevice();
           status.textContent = 'Reconectando…';
           scheduleReconnect(retryDelay());
-        }, () => established && device === selected && selected.gatt?.connected &&
-          /^CHARGER[ -]?1(?:$|[^0-9])/i.test(advertisedName || ''));
+        }, live);
         telemetry = session;
         step = 'notificações Bluetooth';
         notifications = notify;
@@ -2703,6 +2775,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.42"></script><script src="starlink.js?v=2.42"></script><script src="offline.js?v=2.42"></script></body>
+</script><script src="expedition.js?v=2.42.1"></script><script src="starlink.js?v=2.42.1"></script><script src="offline.js?v=2.42.1"></script></body>
 </html>
 
