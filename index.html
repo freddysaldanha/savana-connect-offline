@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes"><meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#0b1114">
-  <title>Savana Connect 2.42.1</title>
+  <title>Savana Connect 2.42.2</title>
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <style>
@@ -595,7 +595,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
 <body class="band-preview">
   <main class="panel">
     <header class="top">
-      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.42.1</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
+      <div class="site-title"><h1>Savana <span>Connect 2<span class="site-version" style="color:var(--muted)">.42.2</span></span></h1><span class="cam-indicator" id="cam-indicator" data-state="idle" role="img" aria-label="CAM: sem transmissão confirmada" title="Sem transmissão confirmada"><i class="cam-light" aria-hidden="true"></i>CAM</span></div>
       <div class="tools">
         <button type="button" data-open-faults>Códigos de falha</button><button type="button" data-open-diagnostics>Conexões</button>
       </div>
@@ -759,7 +759,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         <button type="button" id="exp-unpair" hidden>Desvincular</button>
       </section>
       <details id="ble-history">
-        <summary>Histórico Bluetooth · 2.42.1</summary>
+        <summary>Histórico Bluetooth · 2.42.2</summary>
         <p>Últimos 200 eventos neste navegador, sem envio. Horários UTC. A leitura OBD considera RPM exibido.</p>
         <button type="button" id="ble-save">Exportar JSON</button>
         <button type="button" id="ble-view">Atualizar texto</button>
@@ -792,7 +792,7 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         function record(key, state, phase, error, delayMs = null) {
           try {
             const now = Date.now();
-            rows.push({utc:new Date(now).toISOString(), version:'2.42.1', device:labels[key],
+            rows.push({utc:new Date(now).toISOString(), version:'2.42.2', device:labels[key],
               state, phase, error:category(error), attempt:attempts[key] || 0, delayMs,
               lastValidMs:validAt[key] ? Math.max(0, now-validAt[key]) : null,
               visibility:document.visibilityState, online:navigator.onLine});
@@ -833,8 +833,8 @@ body .panel .vehicle-devices button[data-fridge-power]:disabled { opacity: .88; 
         const summary = diag.querySelector('textarea');
         function renderDiag() {
           const events = rows.filter(row => row?.device === 'Charger 1' &&
-            row.version === '2.42.1' && row.state === 'diagnóstico').slice(-5).reverse();
-          summary.value = 'Charger 1 · 2.42.1 · UTC\n' + (events.map(row =>
+            row.version === '2.42.2' && row.state === 'diagnóstico').slice(-5).reverse();
+          summary.value = 'Charger 1 · 2.42.2 · UTC\n' + (events.map(row =>
             row.utc + ' · ' + row.phase).join('\n') || 'Aguardando leitura.');
         }
         diag.ontoggle = () => { if (diag.open) renderDiag(); };
@@ -2013,10 +2013,10 @@ render();
         const writer = await stage(() => group.getCharacteristic(writeId), 'Característica de escrita');
         if (device !== selected) throw new Error('O aparelho se desconectou.');
         const live = () => established && device === selected && selected.gatt?.connected &&
-          /^CHARGER[ -]?1(?:$|[^0-9])/i.test(advertisedName || '');
+          key === 'charger' && namePattern.test(advertisedName || '') &&
+          selected.name?.trim() === advertisedName;
         live.reason = () => !established || device !== selected || !selected.gatt?.connected ? 'GATT inativo' :
-          !advertisedName ? 'nome ausente' : /^CHARGER[ -]?1[0-9]/i.test(advertisedName) ?
-            'dígitos após o modelo' : 'modelo não confirmado';
+          !advertisedName ? 'nome ausente' : 'modelo não confirmado';
         const session = createSession(card, writer, message => report(log, message), () => {
           if (telemetry !== session || !established) return;
           bleHistory.record(key, 'reinício', 'sessão');
@@ -2150,7 +2150,9 @@ render();
     service: uuid('18f0'), notifyId: uuid('2af0'), writeId: uuid('2af1'), createSession: (...args) => window.SavanaOBD(...args)});
   setupDevice('ac70p', {...bluetti, name: 'Bluetti AC70P', prefixes: ['AC70P', 'BLUETTI', 'Bluetti'], namePattern: /AC70P/i,
     createSession: (card, writer, report, recover) => window.CanopyAC70P(card, writer, report, recover)});
-  setupDevice('charger', {...bluetti, name:'Charger 1', prefixes:['CHARGER','Charger','charger'], namePattern:/^CHARGER[ -]?1/i,
+  // Bluetti-Tab5 6509168, model_of / charger_kind. Match the entire model
+  // and optional 13-digit serial, never a generic service or model prefix.
+  setupDevice('charger', {...bluetti, name:'Charger 1', prefixes:['CHARGER','Charger','charger'], namePattern:/^CHARGER[ _-]?1(?:[ _-]?[0-9]{13})?$/i,
     createSession: (card, writer, report, recover, live) => window.CanopyAC70P(card, writer, report, recover, true, live)});
   setupDevice('fridge', {name: 'Geladeira Dreiha', prefixes: ['A1-', 'A1 ', 'Dreiha', 'Dreika', 'Alpicool'], namePattern: /Dreiha|Dreika|^A1[- ]|Alpicool/i,
     service: uuid('1234'), notifyId: uuid('1236'), writeId: uuid('1235'), createSession: window.CanopyFridge});
@@ -2775,6 +2777,6 @@ render();
     }};
   };
 })();
-</script><script src="expedition.js?v=2.42.1"></script><script src="starlink.js?v=2.42.1"></script><script src="offline.js?v=2.42.1"></script></body>
+</script><script src="expedition.js?v=2.42.2"></script><script src="starlink.js?v=2.42.2"></script><script src="offline.js?v=2.42.2"></script></body>
 </html>
 
